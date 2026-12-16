@@ -12,28 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-<<<<<<< HEAD
 import { Route as CadastroRouteImport } from './routes/cadastro'
-=======
-import { Route as ContatoRouteImport } from './routes/contato'
-import { Route as ContribuicaoRouteImport } from './routes/contribuicao'
-import { Route as CultosRouteImport } from './routes/cultos'
-import { Route as OracaoRouteImport } from './routes/oracao'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
-import { Route as QuemSomosRouteImport } from './routes/quem-somos'
 import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
->>>>>>> aava/main
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as ConviteCodeRouteImport } from './routes/convite.$code'
 import { Route as EventosIndexRouteImport } from './routes/eventos.index'
 import { Route as EventosSlugRouteImport } from './routes/eventos.$slug'
 import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
-<<<<<<< HEAD
-import { Route as AuthenticatedPainelCeoRouteImport } from './routes/_authenticated/painel.ceo'
-=======
 import { Route as AuthenticatedPainelAtividadesRouteImport } from './routes/_authenticated/painel.atividades'
 import { Route as AuthenticatedPainelBackupRouteImport } from './routes/_authenticated/painel.backup'
->>>>>>> aava/main
+import { Route as AuthenticatedPainelCeoRouteImport } from './routes/_authenticated/painel.ceo'
 import { Route as AuthenticatedPainelDepartamentosRouteImport } from './routes/_authenticated/painel.departamentos'
 import { Route as AuthenticatedPainelEscalasRouteImport } from './routes/_authenticated/painel.escalas'
 import { Route as AuthenticatedPainelEventosRouteImport } from './routes/_authenticated/painel.eventos'
@@ -65,40 +54,14 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-<<<<<<< HEAD
 const CadastroRoute = CadastroRouteImport.update({
   id: '/cadastro',
   path: '/cadastro',
-=======
-const ContatoRoute = ContatoRouteImport.update({
-  id: '/contato',
-  path: '/contato',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContribuicaoRoute = ContribuicaoRouteImport.update({
-  id: '/contribuicao',
-  path: '/contribuicao',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CultosRoute = CultosRouteImport.update({
-  id: '/cultos',
-  path: '/cultos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OracaoRoute = OracaoRouteImport.update({
-  id: '/oracao',
-  path: '/oracao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const QuemSomosRoute = QuemSomosRouteImport.update({
-  id: '/quem-somos',
-  path: '/quem-somos',
->>>>>>> aava/main
   getParentRoute: () => rootRouteImport,
 } as any)
 const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
@@ -132,13 +95,6 @@ const AuthenticatedPainelIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedPainelRoute,
   } as any)
-<<<<<<< HEAD
-const AuthenticatedPainelCeoRoute = AuthenticatedPainelCeoRouteImport.update({
-  id: '/ceo',
-  path: '/ceo',
-  getParentRoute: () => AuthenticatedPainelRoute,
-} as any)
-=======
 const AuthenticatedPainelAtividadesRoute =
   AuthenticatedPainelAtividadesRouteImport.update({
     id: '/atividades',
@@ -151,7 +107,11 @@ const AuthenticatedPainelBackupRoute =
     path: '/backup',
     getParentRoute: () => AuthenticatedPainelRoute,
   } as any)
->>>>>>> aava/main
+const AuthenticatedPainelCeoRoute = AuthenticatedPainelCeoRouteImport.update({
+  id: '/ceo',
+  path: '/ceo',
+  getParentRoute: () => AuthenticatedPainelRoute,
+} as any)
 const AuthenticatedPainelDepartamentosRoute =
   AuthenticatedPainelDepartamentosRouteImport.update({
     id: '/departamentos',
@@ -251,27 +211,16 @@ const AuthenticatedPainelMembroIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-<<<<<<< HEAD
   '/cadastro': typeof CadastroRoute
-=======
-  '/contato': typeof ContatoRoute
-  '/contribuicao': typeof ContribuicaoRoute
-  '/cultos': typeof CultosRoute
-  '/oracao': typeof OracaoRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/quem-somos': typeof QuemSomosRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
->>>>>>> aava/main
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/eventos/': typeof EventosIndexRoute
-<<<<<<< HEAD
-  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
-=======
   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/painel/backup': typeof AuthenticatedPainelBackupRoute
->>>>>>> aava/main
+  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
   '/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
   '/painel/escalas': typeof AuthenticatedPainelEscalasRoute
   '/painel/eventos': typeof AuthenticatedPainelEventosRoute
@@ -293,26 +242,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-<<<<<<< HEAD
   '/cadastro': typeof CadastroRoute
-  '/convite/$code': typeof ConviteCodeRoute
-  '/eventos/$slug': typeof EventosSlugRoute
-  '/eventos': typeof EventosIndexRoute
-  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
-=======
-  '/contato': typeof ContatoRoute
-  '/contribuicao': typeof ContribuicaoRoute
-  '/cultos': typeof CultosRoute
-  '/oracao': typeof OracaoRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/quem-somos': typeof QuemSomosRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/eventos': typeof EventosIndexRoute
   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/painel/backup': typeof AuthenticatedPainelBackupRoute
->>>>>>> aava/main
+  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
   '/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
   '/painel/escalas': typeof AuthenticatedPainelEscalasRoute
   '/painel/eventos': typeof AuthenticatedPainelEventosRoute
@@ -336,27 +274,16 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-<<<<<<< HEAD
   '/cadastro': typeof CadastroRoute
-=======
-  '/contato': typeof ContatoRoute
-  '/contribuicao': typeof ContribuicaoRoute
-  '/cultos': typeof CultosRoute
-  '/oracao': typeof OracaoRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/quem-somos': typeof QuemSomosRoute
   '/redefinir-senha': typeof RedefinirSenhaRoute
->>>>>>> aava/main
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/eventos/': typeof EventosIndexRoute
-<<<<<<< HEAD
-  '/_authenticated/painel/ceo': typeof AuthenticatedPainelCeoRoute
-=======
   '/_authenticated/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/_authenticated/painel/backup': typeof AuthenticatedPainelBackupRoute
->>>>>>> aava/main
+  '/_authenticated/painel/ceo': typeof AuthenticatedPainelCeoRoute
   '/_authenticated/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
   '/_authenticated/painel/escalas': typeof AuthenticatedPainelEscalasRoute
   '/_authenticated/painel/eventos': typeof AuthenticatedPainelEventosRoute
@@ -380,27 +307,16 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-<<<<<<< HEAD
     | '/cadastro'
-=======
-    | '/contato'
-    | '/contribuicao'
-    | '/cultos'
-    | '/oracao'
     | '/privacidade'
-    | '/quem-somos'
     | '/redefinir-senha'
->>>>>>> aava/main
     | '/painel'
     | '/convite/$code'
     | '/eventos/$slug'
     | '/eventos/'
-<<<<<<< HEAD
-    | '/painel/ceo'
-=======
     | '/painel/atividades'
     | '/painel/backup'
->>>>>>> aava/main
+    | '/painel/ceo'
     | '/painel/departamentos'
     | '/painel/escalas'
     | '/painel/eventos'
@@ -422,26 +338,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
-<<<<<<< HEAD
     | '/cadastro'
-    | '/convite/$code'
-    | '/eventos/$slug'
-    | '/eventos'
-    | '/painel/ceo'
-=======
-    | '/contato'
-    | '/contribuicao'
-    | '/cultos'
-    | '/oracao'
     | '/privacidade'
-    | '/quem-somos'
     | '/redefinir-senha'
     | '/convite/$code'
     | '/eventos/$slug'
     | '/eventos'
     | '/painel/atividades'
     | '/painel/backup'
->>>>>>> aava/main
+    | '/painel/ceo'
     | '/painel/departamentos'
     | '/painel/escalas'
     | '/painel/eventos'
@@ -464,27 +369,16 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
-<<<<<<< HEAD
     | '/cadastro'
-=======
-    | '/contato'
-    | '/contribuicao'
-    | '/cultos'
-    | '/oracao'
     | '/privacidade'
-    | '/quem-somos'
     | '/redefinir-senha'
->>>>>>> aava/main
     | '/_authenticated/painel'
     | '/convite/$code'
     | '/eventos/$slug'
     | '/eventos/'
-<<<<<<< HEAD
-    | '/_authenticated/painel/ceo'
-=======
     | '/_authenticated/painel/atividades'
     | '/_authenticated/painel/backup'
->>>>>>> aava/main
+    | '/_authenticated/painel/ceo'
     | '/_authenticated/painel/departamentos'
     | '/_authenticated/painel/escalas'
     | '/_authenticated/painel/eventos'
@@ -508,17 +402,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-<<<<<<< HEAD
   CadastroRoute: typeof CadastroRoute
-=======
-  ContatoRoute: typeof ContatoRoute
-  ContribuicaoRoute: typeof ContribuicaoRoute
-  CultosRoute: typeof CultosRoute
-  OracaoRoute: typeof OracaoRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
-  QuemSomosRoute: typeof QuemSomosRoute
   RedefinirSenhaRoute: typeof RedefinirSenhaRoute
->>>>>>> aava/main
   ConviteCodeRoute: typeof ConviteCodeRoute
   EventosSlugRoute: typeof EventosSlugRoute
   EventosIndexRoute: typeof EventosIndexRoute
@@ -547,39 +433,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-<<<<<<< HEAD
     '/cadastro': {
       id: '/cadastro'
       path: '/cadastro'
       fullPath: '/cadastro'
       preLoaderRoute: typeof CadastroRouteImport
-=======
-    '/contato': {
-      id: '/contato'
-      path: '/contato'
-      fullPath: '/contato'
-      preLoaderRoute: typeof ContatoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contribuicao': {
-      id: '/contribuicao'
-      path: '/contribuicao'
-      fullPath: '/contribuicao'
-      preLoaderRoute: typeof ContribuicaoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cultos': {
-      id: '/cultos'
-      path: '/cultos'
-      fullPath: '/cultos'
-      preLoaderRoute: typeof CultosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oracao': {
-      id: '/oracao'
-      path: '/oracao'
-      fullPath: '/oracao'
-      preLoaderRoute: typeof OracaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacidade': {
@@ -587,14 +445,6 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/quem-somos': {
-      id: '/quem-somos'
-      path: '/quem-somos'
-      fullPath: '/quem-somos'
-      preLoaderRoute: typeof QuemSomosRouteImport
->>>>>>> aava/main
       parentRoute: typeof rootRouteImport
     }
     '/redefinir-senha': {
@@ -639,13 +489,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelIndexRouteImport
       parentRoute: typeof AuthenticatedPainelRoute
     }
-<<<<<<< HEAD
-    '/_authenticated/painel/ceo': {
-      id: '/_authenticated/painel/ceo'
-      path: '/ceo'
-      fullPath: '/painel/ceo'
-      preLoaderRoute: typeof AuthenticatedPainelCeoRouteImport
-=======
     '/_authenticated/painel/atividades': {
       id: '/_authenticated/painel/atividades'
       path: '/atividades'
@@ -658,7 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/backup'
       fullPath: '/painel/backup'
       preLoaderRoute: typeof AuthenticatedPainelBackupRouteImport
->>>>>>> aava/main
+      parentRoute: typeof AuthenticatedPainelRoute
+    }
+    '/_authenticated/painel/ceo': {
+      id: '/_authenticated/painel/ceo'
+      path: '/ceo'
+      fullPath: '/painel/ceo'
+      preLoaderRoute: typeof AuthenticatedPainelCeoRouteImport
       parentRoute: typeof AuthenticatedPainelRoute
     }
     '/_authenticated/painel/departamentos': {
@@ -777,12 +626,9 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedPainelRouteChildren {
-<<<<<<< HEAD
-  AuthenticatedPainelCeoRoute: typeof AuthenticatedPainelCeoRoute
-=======
   AuthenticatedPainelAtividadesRoute: typeof AuthenticatedPainelAtividadesRoute
   AuthenticatedPainelBackupRoute: typeof AuthenticatedPainelBackupRoute
->>>>>>> aava/main
+  AuthenticatedPainelCeoRoute: typeof AuthenticatedPainelCeoRoute
   AuthenticatedPainelDepartamentosRoute: typeof AuthenticatedPainelDepartamentosRoute
   AuthenticatedPainelEscalasRoute: typeof AuthenticatedPainelEscalasRoute
   AuthenticatedPainelEventosRoute: typeof AuthenticatedPainelEventosRoute
@@ -803,12 +649,9 @@ interface AuthenticatedPainelRouteChildren {
 }
 
 const AuthenticatedPainelRouteChildren: AuthenticatedPainelRouteChildren = {
-<<<<<<< HEAD
-  AuthenticatedPainelCeoRoute: AuthenticatedPainelCeoRoute,
-=======
   AuthenticatedPainelAtividadesRoute: AuthenticatedPainelAtividadesRoute,
   AuthenticatedPainelBackupRoute: AuthenticatedPainelBackupRoute,
->>>>>>> aava/main
+  AuthenticatedPainelCeoRoute: AuthenticatedPainelCeoRoute,
   AuthenticatedPainelDepartamentosRoute: AuthenticatedPainelDepartamentosRoute,
   AuthenticatedPainelEscalasRoute: AuthenticatedPainelEscalasRoute,
   AuthenticatedPainelEventosRoute: AuthenticatedPainelEventosRoute,
@@ -847,17 +690,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-<<<<<<< HEAD
   CadastroRoute: CadastroRoute,
-=======
-  ContatoRoute: ContatoRoute,
-  ContribuicaoRoute: ContribuicaoRoute,
-  CultosRoute: CultosRoute,
-  OracaoRoute: OracaoRoute,
   PrivacidadeRoute: PrivacidadeRoute,
-  QuemSomosRoute: QuemSomosRoute,
   RedefinirSenhaRoute: RedefinirSenhaRoute,
->>>>>>> aava/main
   ConviteCodeRoute: ConviteCodeRoute,
   EventosSlugRoute: EventosSlugRoute,
   EventosIndexRoute: EventosIndexRoute,
