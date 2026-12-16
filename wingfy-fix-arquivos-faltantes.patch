@@ -1,0 +1,553 @@
+From 5eb5f462212e961ba22a9c7753621a5d3afda040 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 16 Dec 2026 16:38:26 +0000
+Subject: [PATCH] =?UTF-8?q?Adiciona=20arquivos=20que=20faltavam=20(EcclesL?=
+ =?UTF-8?q?ogo,=20platform,=20painel=20do=20CEO)=20e=20regenera=20a=20?=
+ =?UTF-8?q?=C3=A1rvore=20de=20rotas?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/components/brand/EcclesLogo.tsx      |  14 ++
+ src/lib/platform.ts                      |  33 ++++
+ src/routeTree.gen.ts                     | 207 +++--------------------
+ src/routes/_authenticated/painel.ceo.tsx |  41 +++++
+ 4 files changed, 109 insertions(+), 186 deletions(-)
+ create mode 100644 src/components/brand/EcclesLogo.tsx
+ create mode 100644 src/lib/platform.ts
+ create mode 100644 src/routes/_authenticated/painel.ceo.tsx
+
+diff --git a/src/components/brand/EcclesLogo.tsx b/src/components/brand/EcclesLogo.tsx
+new file mode 100644
+index 0000000..f778e07
+--- /dev/null
++++ b/src/components/brand/EcclesLogo.tsx
+@@ -0,0 +1,14 @@
++import { Church } from "lucide-react";
++import { cn } from "@/lib/utils";
++
++/** Marca do Eccles: ícone + nome. Aceita `className` para ajustar cor/tamanho em fundos escuros. */
++export function EcclesLogo({ className }: { className?: string }) {
++  return (
++    <span className={cn("inline-flex items-center gap-2 font-display text-xl font-bold tracking-tight", className)}>
++      <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true">
++        <Church className="h-4 w-4" />
++      </span>
++      <span>Eccles</span>
++    </span>
++  );
++}
+diff --git a/src/lib/platform.ts b/src/lib/platform.ts
+new file mode 100644
+index 0000000..fa6a0ef
+--- /dev/null
++++ b/src/lib/platform.ts
+@@ -0,0 +1,33 @@
++import { hasBackend } from "@/lib/backend";
++import { supabase } from "@/integrations/supabase/client";
++
++/** Endereços que não podem virar o "slug" de uma igreja (rotas do app e nomes de sistema). */
++const RESERVED_SLUGS = new Set([
++  "admin", "api", "app", "auth", "cadastro", "convite", "eventos", "login", "painel", "privacidade",
++  "redefinir-senha", "suporte", "www", "eccles", "wingfy", "ceo", "ajuda", "contato", "planos",
++]);
++
++export function isReservedSlug(slug: string) {
++  return RESERVED_SLUGS.has(slug.trim().toLowerCase());
++}
++
++/**
++ * Diz se o endereço da igreja está livre. Sem banco conectado (modo demonstração) só vale a lista de reservados.
++ * Com banco, pergunta à função `church_slug_available`; se ela ainda não existir ou falhar, devolve `true`
++ * e deixa a restrição de unicidade do banco resolver o conflito na hora de criar a igreja.
++ */
++export async function isChurchSlugAvailable(slug: string): Promise<boolean> {
++  if (isReservedSlug(slug)) return false;
++  if (!hasBackend) return true;
++  try {
++    const rpc = supabase.rpc as unknown as (
++      fn: string,
++      args: Record<string, unknown>,
++    ) => Promise<{ data: unknown; error: { message: string } | null }>;
++    const { data, error } = await rpc.call(supabase, "church_slug_available", { _slug: slug });
++    if (error || typeof data !== "boolean") return true;
++    return data;
++  } catch {
++    return true;
++  }
++}
+diff --git a/src/routeTree.gen.ts b/src/routeTree.gen.ts
+index 9b4d6d6..c4a6212 100644
+--- a/src/routeTree.gen.ts
++++ b/src/routeTree.gen.ts
+@@ -12,28 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
+ import { Route as IndexRouteImport } from './routes/index'
+ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+ import { Route as AuthRouteImport } from './routes/auth'
+-<<<<<<< HEAD
+ import { Route as CadastroRouteImport } from './routes/cadastro'
+-=======
+-import { Route as ContatoRouteImport } from './routes/contato'
+-import { Route as ContribuicaoRouteImport } from './routes/contribuicao'
+-import { Route as CultosRouteImport } from './routes/cultos'
+-import { Route as OracaoRouteImport } from './routes/oracao'
+ import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+-import { Route as QuemSomosRouteImport } from './routes/quem-somos'
+ import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
+->>>>>>> aava/main
+ import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+ import { Route as ConviteCodeRouteImport } from './routes/convite.$code'
+ import { Route as EventosIndexRouteImport } from './routes/eventos.index'
+ import { Route as EventosSlugRouteImport } from './routes/eventos.$slug'
+ import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
+-<<<<<<< HEAD
+-import { Route as AuthenticatedPainelCeoRouteImport } from './routes/_authenticated/painel.ceo'
+-=======
+ import { Route as AuthenticatedPainelAtividadesRouteImport } from './routes/_authenticated/painel.atividades'
+ import { Route as AuthenticatedPainelBackupRouteImport } from './routes/_authenticated/painel.backup'
+->>>>>>> aava/main
++import { Route as AuthenticatedPainelCeoRouteImport } from './routes/_authenticated/painel.ceo'
+ import { Route as AuthenticatedPainelDepartamentosRouteImport } from './routes/_authenticated/painel.departamentos'
+ import { Route as AuthenticatedPainelEscalasRouteImport } from './routes/_authenticated/painel.escalas'
+ import { Route as AuthenticatedPainelEventosRouteImport } from './routes/_authenticated/painel.eventos'
+@@ -65,29 +54,9 @@ const AuthRoute = AuthRouteImport.update({
+   path: '/auth',
+   getParentRoute: () => rootRouteImport,
+ } as any)
+-<<<<<<< HEAD
+ const CadastroRoute = CadastroRouteImport.update({
+   id: '/cadastro',
+   path: '/cadastro',
+-=======
+-const ContatoRoute = ContatoRouteImport.update({
+-  id: '/contato',
+-  path: '/contato',
+-  getParentRoute: () => rootRouteImport,
+-} as any)
+-const ContribuicaoRoute = ContribuicaoRouteImport.update({
+-  id: '/contribuicao',
+-  path: '/contribuicao',
+-  getParentRoute: () => rootRouteImport,
+-} as any)
+-const CultosRoute = CultosRouteImport.update({
+-  id: '/cultos',
+-  path: '/cultos',
+-  getParentRoute: () => rootRouteImport,
+-} as any)
+-const OracaoRoute = OracaoRouteImport.update({
+-  id: '/oracao',
+-  path: '/oracao',
+   getParentRoute: () => rootRouteImport,
+ } as any)
+ const PrivacidadeRoute = PrivacidadeRouteImport.update({
+@@ -95,12 +64,6 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
+   path: '/privacidade',
+   getParentRoute: () => rootRouteImport,
+ } as any)
+-const QuemSomosRoute = QuemSomosRouteImport.update({
+-  id: '/quem-somos',
+-  path: '/quem-somos',
+->>>>>>> aava/main
+-  getParentRoute: () => rootRouteImport,
+-} as any)
+ const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+   id: '/redefinir-senha',
+   path: '/redefinir-senha',
+@@ -132,13 +95,6 @@ const AuthenticatedPainelIndexRoute =
+     path: '/',
+     getParentRoute: () => AuthenticatedPainelRoute,
+   } as any)
+-<<<<<<< HEAD
+-const AuthenticatedPainelCeoRoute = AuthenticatedPainelCeoRouteImport.update({
+-  id: '/ceo',
+-  path: '/ceo',
+-  getParentRoute: () => AuthenticatedPainelRoute,
+-} as any)
+-=======
+ const AuthenticatedPainelAtividadesRoute =
+   AuthenticatedPainelAtividadesRouteImport.update({
+     id: '/atividades',
+@@ -151,7 +107,11 @@ const AuthenticatedPainelBackupRoute =
+     path: '/backup',
+     getParentRoute: () => AuthenticatedPainelRoute,
+   } as any)
+->>>>>>> aava/main
++const AuthenticatedPainelCeoRoute = AuthenticatedPainelCeoRouteImport.update({
++  id: '/ceo',
++  path: '/ceo',
++  getParentRoute: () => AuthenticatedPainelRoute,
++} as any)
+ const AuthenticatedPainelDepartamentosRoute =
+   AuthenticatedPainelDepartamentosRouteImport.update({
+     id: '/departamentos',
+@@ -251,27 +211,16 @@ const AuthenticatedPainelMembroIdRoute =
+ export interface FileRoutesByFullPath {
+   '/': typeof IndexRoute
+   '/auth': typeof AuthRoute
+-<<<<<<< HEAD
+   '/cadastro': typeof CadastroRoute
+-=======
+-  '/contato': typeof ContatoRoute
+-  '/contribuicao': typeof ContribuicaoRoute
+-  '/cultos': typeof CultosRoute
+-  '/oracao': typeof OracaoRoute
+   '/privacidade': typeof PrivacidadeRoute
+-  '/quem-somos': typeof QuemSomosRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
+->>>>>>> aava/main
+   '/painel': typeof AuthenticatedPainelRouteWithChildren
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+   '/eventos/': typeof EventosIndexRoute
+-<<<<<<< HEAD
+-  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
+-=======
+   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
+   '/painel/backup': typeof AuthenticatedPainelBackupRoute
+->>>>>>> aava/main
++  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
+   '/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
+   '/painel/escalas': typeof AuthenticatedPainelEscalasRoute
+   '/painel/eventos': typeof AuthenticatedPainelEventosRoute
+@@ -293,26 +242,15 @@ export interface FileRoutesByFullPath {
+ export interface FileRoutesByTo {
+   '/': typeof IndexRoute
+   '/auth': typeof AuthRoute
+-<<<<<<< HEAD
+   '/cadastro': typeof CadastroRoute
+-  '/convite/$code': typeof ConviteCodeRoute
+-  '/eventos/$slug': typeof EventosSlugRoute
+-  '/eventos': typeof EventosIndexRoute
+-  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
+-=======
+-  '/contato': typeof ContatoRoute
+-  '/contribuicao': typeof ContribuicaoRoute
+-  '/cultos': typeof CultosRoute
+-  '/oracao': typeof OracaoRoute
+   '/privacidade': typeof PrivacidadeRoute
+-  '/quem-somos': typeof QuemSomosRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+   '/eventos': typeof EventosIndexRoute
+   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
+   '/painel/backup': typeof AuthenticatedPainelBackupRoute
+->>>>>>> aava/main
++  '/painel/ceo': typeof AuthenticatedPainelCeoRoute
+   '/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
+   '/painel/escalas': typeof AuthenticatedPainelEscalasRoute
+   '/painel/eventos': typeof AuthenticatedPainelEventosRoute
+@@ -336,27 +274,16 @@ export interface FileRoutesById {
+   '/': typeof IndexRoute
+   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+   '/auth': typeof AuthRoute
+-<<<<<<< HEAD
+   '/cadastro': typeof CadastroRoute
+-=======
+-  '/contato': typeof ContatoRoute
+-  '/contribuicao': typeof ContribuicaoRoute
+-  '/cultos': typeof CultosRoute
+-  '/oracao': typeof OracaoRoute
+   '/privacidade': typeof PrivacidadeRoute
+-  '/quem-somos': typeof QuemSomosRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
+->>>>>>> aava/main
+   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+   '/eventos/': typeof EventosIndexRoute
+-<<<<<<< HEAD
+-  '/_authenticated/painel/ceo': typeof AuthenticatedPainelCeoRoute
+-=======
+   '/_authenticated/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
+   '/_authenticated/painel/backup': typeof AuthenticatedPainelBackupRoute
+->>>>>>> aava/main
++  '/_authenticated/painel/ceo': typeof AuthenticatedPainelCeoRoute
+   '/_authenticated/painel/departamentos': typeof AuthenticatedPainelDepartamentosRoute
+   '/_authenticated/painel/escalas': typeof AuthenticatedPainelEscalasRoute
+   '/_authenticated/painel/eventos': typeof AuthenticatedPainelEventosRoute
+@@ -380,27 +307,16 @@ export interface FileRouteTypes {
+   fullPaths:
+     | '/'
+     | '/auth'
+-<<<<<<< HEAD
+     | '/cadastro'
+-=======
+-    | '/contato'
+-    | '/contribuicao'
+-    | '/cultos'
+-    | '/oracao'
+     | '/privacidade'
+-    | '/quem-somos'
+     | '/redefinir-senha'
+->>>>>>> aava/main
+     | '/painel'
+     | '/convite/$code'
+     | '/eventos/$slug'
+     | '/eventos/'
+-<<<<<<< HEAD
+-    | '/painel/ceo'
+-=======
+     | '/painel/atividades'
+     | '/painel/backup'
+->>>>>>> aava/main
++    | '/painel/ceo'
+     | '/painel/departamentos'
+     | '/painel/escalas'
+     | '/painel/eventos'
+@@ -422,26 +338,15 @@ export interface FileRouteTypes {
+   to:
+     | '/'
+     | '/auth'
+-<<<<<<< HEAD
+     | '/cadastro'
+-    | '/convite/$code'
+-    | '/eventos/$slug'
+-    | '/eventos'
+-    | '/painel/ceo'
+-=======
+-    | '/contato'
+-    | '/contribuicao'
+-    | '/cultos'
+-    | '/oracao'
+     | '/privacidade'
+-    | '/quem-somos'
+     | '/redefinir-senha'
+     | '/convite/$code'
+     | '/eventos/$slug'
+     | '/eventos'
+     | '/painel/atividades'
+     | '/painel/backup'
+->>>>>>> aava/main
++    | '/painel/ceo'
+     | '/painel/departamentos'
+     | '/painel/escalas'
+     | '/painel/eventos'
+@@ -464,27 +369,16 @@ export interface FileRouteTypes {
+     | '/'
+     | '/_authenticated'
+     | '/auth'
+-<<<<<<< HEAD
+     | '/cadastro'
+-=======
+-    | '/contato'
+-    | '/contribuicao'
+-    | '/cultos'
+-    | '/oracao'
+     | '/privacidade'
+-    | '/quem-somos'
+     | '/redefinir-senha'
+->>>>>>> aava/main
+     | '/_authenticated/painel'
+     | '/convite/$code'
+     | '/eventos/$slug'
+     | '/eventos/'
+-<<<<<<< HEAD
+-    | '/_authenticated/painel/ceo'
+-=======
+     | '/_authenticated/painel/atividades'
+     | '/_authenticated/painel/backup'
+->>>>>>> aava/main
++    | '/_authenticated/painel/ceo'
+     | '/_authenticated/painel/departamentos'
+     | '/_authenticated/painel/escalas'
+     | '/_authenticated/painel/eventos'
+@@ -508,17 +402,9 @@ export interface RootRouteChildren {
+   IndexRoute: typeof IndexRoute
+   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+   AuthRoute: typeof AuthRoute
+-<<<<<<< HEAD
+   CadastroRoute: typeof CadastroRoute
+-=======
+-  ContatoRoute: typeof ContatoRoute
+-  ContribuicaoRoute: typeof ContribuicaoRoute
+-  CultosRoute: typeof CultosRoute
+-  OracaoRoute: typeof OracaoRoute
+   PrivacidadeRoute: typeof PrivacidadeRoute
+-  QuemSomosRoute: typeof QuemSomosRoute
+   RedefinirSenhaRoute: typeof RedefinirSenhaRoute
+->>>>>>> aava/main
+   ConviteCodeRoute: typeof ConviteCodeRoute
+   EventosSlugRoute: typeof EventosSlugRoute
+   EventosIndexRoute: typeof EventosIndexRoute
+@@ -547,39 +433,11 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof AuthRouteImport
+       parentRoute: typeof rootRouteImport
+     }
+-<<<<<<< HEAD
+     '/cadastro': {
+       id: '/cadastro'
+       path: '/cadastro'
+       fullPath: '/cadastro'
+       preLoaderRoute: typeof CadastroRouteImport
+-=======
+-    '/contato': {
+-      id: '/contato'
+-      path: '/contato'
+-      fullPath: '/contato'
+-      preLoaderRoute: typeof ContatoRouteImport
+-      parentRoute: typeof rootRouteImport
+-    }
+-    '/contribuicao': {
+-      id: '/contribuicao'
+-      path: '/contribuicao'
+-      fullPath: '/contribuicao'
+-      preLoaderRoute: typeof ContribuicaoRouteImport
+-      parentRoute: typeof rootRouteImport
+-    }
+-    '/cultos': {
+-      id: '/cultos'
+-      path: '/cultos'
+-      fullPath: '/cultos'
+-      preLoaderRoute: typeof CultosRouteImport
+-      parentRoute: typeof rootRouteImport
+-    }
+-    '/oracao': {
+-      id: '/oracao'
+-      path: '/oracao'
+-      fullPath: '/oracao'
+-      preLoaderRoute: typeof OracaoRouteImport
+       parentRoute: typeof rootRouteImport
+     }
+     '/privacidade': {
+@@ -589,14 +447,6 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof PrivacidadeRouteImport
+       parentRoute: typeof rootRouteImport
+     }
+-    '/quem-somos': {
+-      id: '/quem-somos'
+-      path: '/quem-somos'
+-      fullPath: '/quem-somos'
+-      preLoaderRoute: typeof QuemSomosRouteImport
+->>>>>>> aava/main
+-      parentRoute: typeof rootRouteImport
+-    }
+     '/redefinir-senha': {
+       id: '/redefinir-senha'
+       path: '/redefinir-senha'
+@@ -639,13 +489,6 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof AuthenticatedPainelIndexRouteImport
+       parentRoute: typeof AuthenticatedPainelRoute
+     }
+-<<<<<<< HEAD
+-    '/_authenticated/painel/ceo': {
+-      id: '/_authenticated/painel/ceo'
+-      path: '/ceo'
+-      fullPath: '/painel/ceo'
+-      preLoaderRoute: typeof AuthenticatedPainelCeoRouteImport
+-=======
+     '/_authenticated/painel/atividades': {
+       id: '/_authenticated/painel/atividades'
+       path: '/atividades'
+@@ -658,7 +501,13 @@ declare module '@tanstack/react-router' {
+       path: '/backup'
+       fullPath: '/painel/backup'
+       preLoaderRoute: typeof AuthenticatedPainelBackupRouteImport
+->>>>>>> aava/main
++      parentRoute: typeof AuthenticatedPainelRoute
++    }
++    '/_authenticated/painel/ceo': {
++      id: '/_authenticated/painel/ceo'
++      path: '/ceo'
++      fullPath: '/painel/ceo'
++      preLoaderRoute: typeof AuthenticatedPainelCeoRouteImport
+       parentRoute: typeof AuthenticatedPainelRoute
+     }
+     '/_authenticated/painel/departamentos': {
+@@ -777,12 +626,9 @@ declare module '@tanstack/react-router' {
+ }
+ 
+ interface AuthenticatedPainelRouteChildren {
+-<<<<<<< HEAD
+-  AuthenticatedPainelCeoRoute: typeof AuthenticatedPainelCeoRoute
+-=======
+   AuthenticatedPainelAtividadesRoute: typeof AuthenticatedPainelAtividadesRoute
+   AuthenticatedPainelBackupRoute: typeof AuthenticatedPainelBackupRoute
+->>>>>>> aava/main
++  AuthenticatedPainelCeoRoute: typeof AuthenticatedPainelCeoRoute
+   AuthenticatedPainelDepartamentosRoute: typeof AuthenticatedPainelDepartamentosRoute
+   AuthenticatedPainelEscalasRoute: typeof AuthenticatedPainelEscalasRoute
+   AuthenticatedPainelEventosRoute: typeof AuthenticatedPainelEventosRoute
+@@ -803,12 +649,9 @@ interface AuthenticatedPainelRouteChildren {
+ }
+ 
+ const AuthenticatedPainelRouteChildren: AuthenticatedPainelRouteChildren = {
+-<<<<<<< HEAD
+-  AuthenticatedPainelCeoRoute: AuthenticatedPainelCeoRoute,
+-=======
+   AuthenticatedPainelAtividadesRoute: AuthenticatedPainelAtividadesRoute,
+   AuthenticatedPainelBackupRoute: AuthenticatedPainelBackupRoute,
+->>>>>>> aava/main
++  AuthenticatedPainelCeoRoute: AuthenticatedPainelCeoRoute,
+   AuthenticatedPainelDepartamentosRoute: AuthenticatedPainelDepartamentosRoute,
+   AuthenticatedPainelEscalasRoute: AuthenticatedPainelEscalasRoute,
+   AuthenticatedPainelEventosRoute: AuthenticatedPainelEventosRoute,
+@@ -847,17 +690,9 @@ const rootRouteChildren: RootRouteChildren = {
+   IndexRoute: IndexRoute,
+   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+   AuthRoute: AuthRoute,
+-<<<<<<< HEAD
+   CadastroRoute: CadastroRoute,
+-=======
+-  ContatoRoute: ContatoRoute,
+-  ContribuicaoRoute: ContribuicaoRoute,
+-  CultosRoute: CultosRoute,
+-  OracaoRoute: OracaoRoute,
+   PrivacidadeRoute: PrivacidadeRoute,
+-  QuemSomosRoute: QuemSomosRoute,
+   RedefinirSenhaRoute: RedefinirSenhaRoute,
+->>>>>>> aava/main
+   ConviteCodeRoute: ConviteCodeRoute,
+   EventosSlugRoute: EventosSlugRoute,
+   EventosIndexRoute: EventosIndexRoute,
+diff --git a/src/routes/_authenticated/painel.ceo.tsx b/src/routes/_authenticated/painel.ceo.tsx
+new file mode 100644
+index 0000000..cb12e8c
+--- /dev/null
++++ b/src/routes/_authenticated/painel.ceo.tsx
+@@ -0,0 +1,41 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { Building2, Lock } from "lucide-react";
++import { useAccess } from "@/hooks/use-access";
++import { siteMeta } from "@/lib/site-query";
++
++export const Route = createFileRoute("/_authenticated/painel/ceo")({
++  head: () => siteMeta("Painel do CEO — Eccles", "Visão geral das igrejas da plataforma."),
++  component: CeoPage,
++});
++
++function CeoPage() {
++  const { isCeo, isLoading } = useAccess();
++
++  if (isLoading) return null;
++
++  if (!isCeo) {
++    return (
++      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-6 text-muted-foreground">
++        <Lock className="h-5 w-5" />
++        <p>Esta área é exclusiva do CEO da plataforma.</p>
++      </div>
++    );
++  }
++
++  return (
++    <div className="space-y-4">
++      <header className="flex items-center gap-3">
++        <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary">
++          <Building2 className="h-5 w-5" />
++        </span>
++        <div>
++          <h1 className="text-2xl font-bold">Painel do CEO</h1>
++          <p className="text-sm text-muted-foreground">Visão geral das igrejas e assinaturas do Eccles.</p>
++        </div>
++      </header>
++      <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-muted-foreground">
++        Em construção: a lista de igrejas, planos e assinaturas aparece aqui quando o banco do Eccles for conectado.
++      </div>
++    </div>
++  );
++}
+-- 
+2.43.0
+
