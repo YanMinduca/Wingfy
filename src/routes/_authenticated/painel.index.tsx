@@ -1,14 +1,23 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccess } from "@/hooks/use-access";
 import { brl } from "@/lib/church";
 import { siteMeta } from "@/lib/site-query";
-import { EventsCard, FinanceCards, PrayerCard, VolunteerCards } from "@/components/dashboard/DashboardCards";
+import { EventsCard, FinanceCards, PrayerCard, VisitorsCard, VolunteerCards } from "@/components/dashboard/DashboardCards";
+import { BackupReminder } from "@/components/dashboard/BackupReminder";
 import { MyTickets } from "@/components/events/MyTickets";
 import { NextShiftCard } from "@/components/shifts/MyShifts";
 
 export const Route = createFileRoute("/_authenticated/painel/")({
+  // Primeiro acesso: quem ainda não tem cadastro vinculado cai direto em "Meu cadastro", antes da visão geral.
+  // Se a consulta falhar (ex.: banco ainda sem a função), segue para a visão geral normalmente.
+  beforeLoad: async () => {
+    const { data } = await supabase.rpc("needs_member_onboarding");
+    if (data === true) {
+      throw redirect({ to: "/painel/meu-cadastro", search: { convite: undefined }, replace: true });
+    }
+  },
   head: () =>
     siteMeta("Visão geral — Eccles", "Área de membros e gestão do Eccles."),
   component: Overview,
@@ -20,7 +29,8 @@ function Overview() {
     queryKey: ["members-count"],
     enabled: can("view_members"),
     queryFn: async () =>
-      (await supabase.from("members").select("id", { count: "exact", head: true })).count ?? 0,
+      // Visitantes têm card próprio: aqui contam só os membros.
+      (await supabase.from("members").select("id", { count: "exact", head: true }).neq("status", "visitante")).count ?? 0,
   });
   const fin = useQuery({
     queryKey: ["fin-summary"],
@@ -44,6 +54,7 @@ function Overview() {
   return (
     <div>
       <h1 className="text-3xl text-foreground">Visão geral</h1>
+      <BackupReminder />
       <NextShiftCard />
       {nothing && (
         <p className="mt-4 text-muted-foreground">
@@ -57,6 +68,7 @@ function Overview() {
             <p className="mt-2 font-display text-4xl text-foreground">{members.data ?? "—"}</p>
           </Link>
         )}
+        <VisitorsCard />
         <VolunteerCards />
         {can("view_finance") && (
           <>

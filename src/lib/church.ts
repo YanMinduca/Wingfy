@@ -48,11 +48,16 @@ export const PERMISSION_GROUPS: { label: string; perms: { key: string; label: st
       { key: "manage_events", label: "Criar e editar eventos, ver inscrições e gráficos" },
       { key: "verify_event_payments", label: "Conferir pagamentos, parcelas e liberar ingressos" },
       { key: "checkin_events", label: "Ler QR code e marcar presença nos eventos" },
+      { key: "issue_event_invites", label: "Criar ingresso/convite manual para quem não tem conta (nome, nascimento e CPF)" },
     ],
   },
   {
     label: "Notificações",
     perms: [{ key: "send_push", label: "Enviar avisos por notificação (push) para os membros" }],
+  },
+  {
+    label: "Site",
+    perms: [{ key: "edit_site", label: "Editar a landing page (textos, fotos, horários e links; Pix fica só com a liderança)" }],
   },
   {
     label: "Configurações",

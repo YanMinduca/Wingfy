@@ -10,22 +10,37 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PrivacyConsent } from "@/components/auth/PrivacyConsent";
+import { ChildRegistration } from "@/components/events/ChildRegistration";
+import { recordPrivacyConsent, recordSensitiveConsent } from "@/lib/privacy";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RELIGIONS } from "@/lib/event-data";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  eventError, fmtDate, formatCpf, isValidCpf, lotIsOpen, moneyBR, registrationIsOpen,
+  asksReligion, eventError, fmtDate, formatCpf, isValidBirthDate, isValidCpf, isValidEventDocument, normalizeEventDocument, lotIsOpen, moneyBR, registrationIsOpen,
   type PublicEventDetail, type PublicLot,
 } from "@/lib/events";
 
 const Box = ({ children }: { children: React.ReactNode }) => <div className="rounded-2xl border bg-card p-6 shadow-soft">{children}</div>;
 
+/** Inscrição do adulto + (se o evento permitir) "Inscrever meu filho", que continua aparecendo depois da inscrição. */
 export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
+  return (
+    <div className="space-y-6">
+      <EventRegistrationMain detail={detail} />
+      <ChildRegistration detail={detail} />
+    </div>
+  );
+}
+
+function EventRegistrationMain({ detail }: { detail: PublicEventDetail }) {
   const { event, lots } = detail;
   const qc = useQueryClient();
   const { data: access, isLoading: loadingAccess } = useAccess();
   const uid = access?.uid;
   const nextPath = `/eventos/${event.slug}`;
   const visitorsAllowed = event.audience === "public" || lots.some((l) => l.public_access);
+  const askReligion = asksReligion(event);
 
   const profile = useQuery({
     queryKey: ["event-profile", uid],
@@ -33,7 +48,7 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
     queryFn: async () => {
       const { data } = await supabase
         .from("members")
-        .select("id, full_name, cpf, phone, status, approval_status")
+        .select("id, full_name, cpf, rg, id_doc_type, id_doc_number, phone, birth_date, status, approval_status")
         .eq("user_id", uid!)
         .maybeSingle();
       return data;
@@ -43,7 +58,7 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
     queryKey: ["event-my-regs", uid, event.id],
     enabled: !!uid,
     queryFn: async () => {
-      const { data } = await supabase.from("event_registrations").select("id").eq("event_id", event.id).eq("user_id", uid!).neq("status", "cancelled");
+      const { data } = await supabase.from("event_registrations").select("id").eq("event_id", event.id).eq("user_id", uid!).eq("is_child", false).neq("status", "cancelled");
       return data ?? [];
     },
   });
@@ -52,13 +67,25 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
   const [lotId, setLotId] = useState("");
   const [qty, setQty] = useState(1);
   const [cpf, setCpf] = useState("");
+  const [docType, setDocType] = useState("cpf");
   const [installments, setInstallments] = useState(1);
   const [imageConsent, setImageConsent] = useState(false);
-  const [visitor, setVisitor] = useState({ name: "", cpf: "", phone: "" });
+  const [privacyOk, setPrivacyOk] = useState(false);
+  const [religionConsent, setReligionConsent] = useState(false);
+  const [birthDate, setBirthDate] = useState("");
+  const [institution, setInstitution] = useState("");
+  const [religion, setReligion] = useState("");
+  const [visitor, setVisitor] = useState({ name: "", cpf: "", phone: "", birthDate: "" });
+  const [visitorDocType, setVisitorDocType] = useState("cpf");
 
   useEffect(() => {
-    if (profile.data?.cpf) setCpf(formatCpf(profile.data.cpf));
-  }, [profile.data?.cpf]);
+    if (profile.data?.id_doc_type && profile.data?.id_doc_number) {
+      setDocType(profile.data.id_doc_type);
+      setCpf(profile.data.id_doc_number);
+    } else if (profile.data?.rg) {
+      setDocType("rg"); setCpf(profile.data.rg);
+    } else if (profile.data?.cpf) { setDocType("cpf"); setCpf(formatCpf(profile.data.cpf)); }
+  }, [profile.data?.cpf, profile.data?.rg, profile.data?.id_doc_type, profile.data?.id_doc_number]);
   useEffect(() => {
     if (!uid) return;
     supabase.auth.getUser().then(({ data }) => {
@@ -69,10 +96,11 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
 
   const createVisitor = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.rpc("ensure_visitor_profile", { _name: visitor.name, _cpf: visitor.cpf, _phone: visitor.phone });
+      const { error } = await supabase.rpc("ensure_visitor_profile", { _name: visitor.name, _cpf: visitorDocType === "cpf" ? visitor.cpf : "", _phone: visitor.phone, _birth_date: visitor.birthDate, _id_type: visitorDocType, _id_number: normalizeEventDocument(visitorDocType, visitor.cpf) });
       if (error) throw error;
     },
     onSuccess: () => {
+      void recordPrivacyConsent();
       toast.success("Dados salvos! Agora é só escolher o ingresso.");
       qc.invalidateQueries({ queryKey: ["event-profile", uid] });
     },
@@ -105,16 +133,27 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
 
   const register = useMutation({
     mutationFn: async () => {
-      if (event.limit_per_person && !isValidCpf(cpf)) throw new Error("invalid_cpf");
-      if (cpf && !isValidCpf(cpf)) throw new Error("invalid_cpf");
+      if (event.limit_per_person && !isValidEventDocument(docType, cpf)) throw new Error(docType === "cpf" ? "invalid_cpf" : "invalid_document");
+      if (cpf && !isValidEventDocument(docType, cpf)) throw new Error(docType === "cpf" ? "invalid_cpf" : "invalid_document");
       if (event.require_image_consent && !imageConsent) throw new Error("image_consent_required");
+      if (!isMember) {
+        if (!institution.trim()) throw new Error("invalid_institution");
+        if (askReligion && !religion) throw new Error("invalid_religion");
+      }
+      if (!profile.data?.birth_date) {
+        if (!isValidBirthDate(birthDate)) throw new Error("invalid_birth_date");
+        const { error: bErr } = await supabase.rpc("set_my_birth_date", { _birth_date: birthDate });
+        if (bErr) throw bErr;
+      }
       const { error } = await supabase.rpc("register_for_event", {
-        _event: event.id, _lot: lotId, _quantity: qty, _cpf: cpf, _installments: installments,
+        _event: event.id, _lot: lotId, _quantity: qty, _cpf: docType === "cpf" ? cpf : "", _id_type: docType, _id_number: normalizeEventDocument(docType, cpf), _installments: installments,
         _image_consent: event.require_image_consent && imageConsent,
+        ...(isMember ? {} : { _institution: institution.trim(), ...(askReligion ? { _religion: religion } : {}) }),
       });
       if (error) throw error;
     },
     onSuccess: () => {
+      if (!isMember && askReligion) void recordSensitiveConsent();
       setDone({ paid: payRequired });
       qc.invalidateQueries({ queryKey: ["public-event", event.slug] });
       qc.invalidateQueries({ queryKey: ["public-events"] });
@@ -178,16 +217,32 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
           className="mt-5 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!isValidCpf(visitor.cpf)) {
-              toast.error(eventError(new Error("invalid_cpf")));
+            if (!isValidEventDocument(visitorDocType, visitor.cpf)) {
+              toast.error(eventError(new Error(visitorDocType === "cpf" ? "invalid_cpf" : "invalid_document")));
+              return;
+            }
+            if (!isValidBirthDate(visitor.birthDate)) {
+              toast.error(eventError(new Error("invalid_birth_date")));
+              return;
+            }
+            if (!privacyOk) {
+              toast.error(
+                "Para continuar, marque que você leu e concorda com a Política de Privacidade.",
+              );
               return;
             }
             createVisitor.mutate();
           }}
         >
           <div className="space-y-1.5"><Label>Nome completo *</Label><Input required value={visitor.name} onChange={(e) => setVisitor({ ...visitor, name: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label>CPF *</Label><Input required inputMode="numeric" placeholder="000.000.000-00" value={visitor.cpf} onChange={(e) => setVisitor({ ...visitor, cpf: formatCpf(e.target.value) })} /></div>
+          <div className="space-y-1.5"><Label>Tipo de identificação *</Label><Select value={visitorDocType} onValueChange={(v) => { setVisitorDocType(v); setVisitor({ ...visitor, cpf: "" }); }}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent><SelectItem value="cpf">CPF</SelectItem><SelectItem value="rg">RG</SelectItem><SelectItem value="cnh">CNH</SelectItem><SelectItem value="passaporte">Passaporte</SelectItem><SelectItem value="outro">Outro documento</SelectItem></SelectContent></Select><Input required inputMode={visitorDocType === "cpf" ? "numeric" : "text"} placeholder={visitorDocType === "cpf" ? "000.000.000-00" : "Número do documento"} value={visitor.cpf} onChange={(e) => setVisitor({ ...visitor, cpf: visitorDocType === "cpf" ? formatCpf(e.target.value) : e.target.value.toUpperCase() })} /></div>
           <div className="space-y-1.5"><Label>Telefone / WhatsApp *</Label><Input required inputMode="tel" value={visitor.phone} onChange={(e) => setVisitor({ ...visitor, phone: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label>Data de nascimento *</Label><Input required type="date" max={new Date().toISOString().slice(0, 10)} value={visitor.birthDate} onChange={(e) => setVisitor({ ...visitor, birthDate: e.target.value })} /></div>
+          <PrivacyConsent
+            checked={privacyOk}
+            onCheckedChange={setPrivacyOk}
+            note="Usamos seu nome, documento de identificação, telefone e data de nascimento para controlar vagas, pagamentos e a entrada no evento."
+          />
           <Button type="submit" className="w-full" disabled={createVisitor.isPending}>Continuar</Button>
         </form>
         <p className="mt-4 text-xs text-muted-foreground">
@@ -279,13 +334,63 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
           <div className="space-y-1.5">
             <Label>Quantidade de ingressos</Label>
             <Input type="number" min={1} max={maxQty} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(maxQty, Number(e.target.value) || 1)))} />
-            {event.limit_per_person && <p className="text-xs text-muted-foreground">Limite de {event.max_per_person} por pessoa (controlado pelo CPF).</p>}
+            {event.limit_per_person && <p className="text-xs text-muted-foreground">Limite de {event.max_per_person} por pessoa (controlado pelo documento informado).</p>}
           </div>
           <div className="space-y-1.5">
-            <Label>CPF{event.limit_per_person ? " *" : " (opcional)"}</Label>
-            <Input inputMode="numeric" placeholder="000.000.000-00" required={event.limit_per_person} value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} />
+            <Label>Tipo de identificação{event.limit_per_person ? " *" : " (opcional)"}</Label>
+            <Select value={docType} onValueChange={(v) => { setDocType(v); setCpf(""); }}><SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent><SelectItem value="cpf">CPF</SelectItem><SelectItem value="rg">RG</SelectItem><SelectItem value="cnh">CNH</SelectItem><SelectItem value="passaporte">Passaporte</SelectItem><SelectItem value="outro">Outro documento</SelectItem></SelectContent></Select>
+            <Input inputMode={docType === "cpf" ? "numeric" : "text"} placeholder={docType === "cpf" ? "000.000.000-00" : "Número do documento"} required={event.limit_per_person} value={cpf} onChange={(e) => setCpf(docType === "cpf" ? formatCpf(e.target.value) : e.target.value.toUpperCase())} />
           </div>
         </div>
+
+        {!profile.data.birth_date && (
+          <div className="space-y-1.5">
+            <Label>Data de nascimento *</Label>
+            <Input required type="date" max={new Date().toISOString().slice(0, 10)} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Seu cadastro ainda não tem a data de nascimento. Ela será salva para as próximas inscrições.</p>
+          </div>
+        )}
+
+        {!isMember && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Qual instituição você participa? *</Label>
+              <Input required maxLength={120} placeholder='Ex.: igreja, escola, ONG… ou "Nenhuma"' value={institution} onChange={(e) => setInstitution(e.target.value)} />
+            </div>
+            {askReligion && (
+            <div className="space-y-1.5">
+              <Label>Qual religião você é? *</Label>
+              <Select value={religion} onValueChange={setReligion}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  {RELIGIONS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            )}
+            {askReligion && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-primary-soft/40 p-4 text-sm sm:col-span-2">
+              <Checkbox
+                className="mt-0.5"
+                checked={religionConsent}
+                onCheckedChange={(on) => setReligionConsent(on === true)}
+                aria-required="true"
+              />
+              <span>
+                <span className="block font-medium text-foreground">
+                  Autorizo o uso da minha religião e instituição para montar o perfil do público do
+                  evento. *
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  Religião é um dado sensível. Ele aparece em contagens por religião, instituição e
+                  faixa etária e só é visto por quem a igreja autoriza a acompanhar os dados do
+                  evento.
+                </span>
+              </span>
+            </label>
+            )}
+          </div>
+        )}
 
         {payRequired && event.allow_installments && event.max_installments > 1 && (
           <div className="space-y-1.5">
@@ -324,7 +429,7 @@ export function EventRegistration({ detail }: { detail: PublicEventDetail }) {
           <p className="text-sm text-muted-foreground">
             Total: <strong className="text-lg text-foreground">{payRequired ? moneyBR(total) : "Gratuito"}</strong>
           </p>
-          <Button type="submit" size="lg" disabled={register.isPending || !lotId || (event.require_image_consent && !imageConsent)}>Inscrever-se</Button>
+          <Button type="submit" size="lg" disabled={register.isPending || !lotId || (event.require_image_consent && !imageConsent) || (!isMember && (!institution.trim() || (askReligion && (!religion || !religionConsent)))) || (!profile.data.birth_date && !birthDate)}>Inscrever-se</Button>
         </div>
       </form>
     </Box>

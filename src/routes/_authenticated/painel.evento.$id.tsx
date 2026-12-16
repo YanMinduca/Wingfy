@@ -13,13 +13,18 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EventData } from "@/components/events/EventData";
+import { registrationAge, religionLabel } from "@/lib/event-data";
 import { EventForm, draftFrom } from "@/components/events/EventForm";
+import { TicketRemoval } from "@/components/events/TicketRemoval";
+import { EventInvites } from "@/components/events/EventInvites";
 import { QrScanner, type ScanFeedbackKind } from "@/components/events/QrScanner";
 import { formatShortCode } from "@/lib/images";
 import { playRead, playWarning, unlockAudio } from "@/lib/sounds";
 import { downloadXls } from "@/lib/export";
 import { purgeStorageTrash } from "@/lib/storage-trash";
 import { eventError, fmtDateTime, moneyBR, PAYMENT_STATUS, REGISTRATION_STATUS, TICKET_STATUS } from "@/lib/events";
+import { ageFrom, dateBR } from "@/lib/church";
 import { siteMeta } from "@/lib/site-query";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -30,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/painel/evento/$id")({
 
 type Stats = {
   registrations: number; tickets_total: number; checked_in: number;
-  expected_total: number; paid_total: number; claimed_total: number;
+  expected_total: number; paid_total: number; claimed_total: number; refund_due_total?: number;
   lots: { name: string; capacity: number | null; sold: number }[];
 };
 
@@ -42,7 +47,10 @@ function EventAdmin() {
   const canManage = can("manage_events");
   const canVerify = canManage || can("verify_event_payments");
   const canCheckin = canManage || can("checkin_events");
-  const allowed = canManage || canVerify || canCheckin;
+  const canInvite = canManage || canVerify || can("issue_event_invites");
+  const allowed = canManage || canVerify || canCheckin || canInvite;
+  // Quem só tem a permissão de criar convites não vê resumo/financeiro (o banco também não libera).
+  const onlyInvite = canInvite && !canManage && !canVerify && !canCheckin;
 
   const event = useQuery({
     queryKey: ["admin-event", id],
@@ -58,7 +66,7 @@ function EventAdmin() {
   });
   const stats = useQuery({
     queryKey: ["admin-event-stats", id],
-    enabled: allowed,
+    enabled: allowed && !onlyInvite,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("event_admin_stats", { _event: id });
       if (error) throw error;
@@ -117,16 +125,31 @@ function EventAdmin() {
         )}
       </div>
 
-      <Tabs defaultValue="resumo" className="mt-6">
+      <Tabs defaultValue={onlyInvite ? "convites" : "resumo"} className="mt-6">
         <TabsList className="flex-wrap">
-          <TabsTrigger value="resumo">Resumo</TabsTrigger>
+          {!onlyInvite && <TabsTrigger value="resumo">Resumo</TabsTrigger>}
           {canVerify && <TabsTrigger value="inscricoes">Inscrições</TabsTrigger>}
+          {canInvite && <TabsTrigger value="convites">Convites</TabsTrigger>}
+          {canVerify && <TabsTrigger value="dados">Dados</TabsTrigger>}
           {canCheckin && <TabsTrigger value="checkin">Check-in</TabsTrigger>}
           {canManage && <TabsTrigger value="editar">Editar</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="resumo"><Summary stats={stats.data} loading={stats.isLoading} /></TabsContent>
-        {canVerify && <TabsContent value="inscricoes"><Registrations eventId={id} title={e.title} onChange={refreshAll} /></TabsContent>}
+        {!onlyInvite && <TabsContent value="resumo"><Summary stats={stats.data} loading={stats.isLoading} /></TabsContent>}
+        {canVerify && <TabsContent value="inscricoes"><Registrations eventId={id} title={e.title} startsAt={e.starts_at} onChange={refreshAll} /></TabsContent>}
+        {canInvite && (
+          <TabsContent value="convites">
+            <EventInvites
+              eventId={id}
+              eventTitle={e.title}
+              eventDate={fmtDateTime(e.starts_at)}
+              lots={data.lots.map((l) => ({ id: l.id, name: l.name }))}
+              askReligion={e.ask_religion !== false}
+              onChange={refreshAll}
+            />
+          </TabsContent>
+        )}
+        {canVerify && <TabsContent value="dados"><EventData eventId={id} title={e.title} askReligion={e.ask_religion} /></TabsContent>}
         {canCheckin && <TabsContent value="checkin"><CheckIn eventId={id} onChange={refreshAll} /></TabsContent>}
         {canManage && (
           <TabsContent value="editar">
@@ -139,7 +162,7 @@ function EventAdmin() {
                     ? "Este evento já tem inscrições. Para tirá-lo do site, desmarque “Publicar evento” em vez de excluir."
                     : "Remove o evento e seus lotes. Só é possível enquanto não houver inscrições."}
                 </p>
-                <Button className="mt-3" variant="outline" disabled={(stats.data?.registrations ?? 0) > 0 || del.isPending} onClick={() => confirm("Excluir este evento?") && del.mutate()}>Excluir evento</Button>
+                <Button className="mt-3" variant="outline" disabled={(stats.data?.registrations ?? 0) > 0 || del.isPending} onClick={() => confirm("Excluir este evento? Fica na lixeira por 30 dias.") && del.mutate()}>Excluir evento</Button>
               </div>
             </div>
           </TabsContent>
@@ -199,6 +222,7 @@ function Summary({ stats, loading }: { stats: Stats | undefined; loading: boolea
           ) : (
             <>
               <p className="text-sm text-muted-foreground">Pago {moneyBR(stats.paid_total)} de {moneyBR(stats.expected_total)} ({paidPct}%)</p>
+              {(stats.refund_due_total ?? 0) > 0 && <p className="text-sm font-medium text-foreground">A devolver (ingressos removidos): {moneyBR(stats.refund_due_total ?? 0)}</p>}
               <div className="mt-2 h-44">
                 <ResponsiveContainer>
                   <BarChart data={payData} layout="vertical" margin={{ left: 0, right: 16 }}>
@@ -241,7 +265,8 @@ function Summary({ stats, loading }: { stats: Stats | undefined; loading: boolea
 }
 
 /* ------------------------------ Inscrições ------------------------------ */
-function Registrations({ eventId, title, onChange }: { eventId: string; title: string; onChange: () => void }) {
+const EVENT_DOC_LABEL: Record<string, string> = { cpf: "CPF", rg: "RG", cnh: "CNH", passaporte: "Passaporte", outro: "Outro documento" };
+function Registrations({ eventId, title, startsAt, onChange }: { eventId: string; title: string; startsAt: string; onChange: () => void }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("todas");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -250,7 +275,7 @@ function Registrations({ eventId, title, onChange }: { eventId: string; title: s
     queryFn: async () => {
       const { data, error } = await supabase
         .from("event_registrations")
-        .select("*, event_lots(name), event_payments(*), event_tickets(*)")
+        .select("*, event_lots(name), event_payments(*), event_tickets(*), event_ticket_removals(*)")
         .eq("event_id", eventId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -268,9 +293,9 @@ function Registrations({ eventId, title, onChange }: { eventId: string; title: s
   const open = (regs.data ?? []).find((r) => r.id === openId) ?? null;
 
   function exportXls() {
-    const head = ["Nome", "CPF", "Telefone", "E-mail", "Lote", "Quantidade", "Total (R$)", "Parcelas pagas", "Situação", "Uso de imagem", "Inscrito em"];
+    const head = ["Nome", "Tipo", "Responsável", "Tipo de identificação", "Documento", "Data de nascimento", "Idade", "Religião", "Instituição", "Telefone", "E-mail", "Lote", "Quantidade", "Total (R$)", "Parcelas pagas", "Situação", "Uso de imagem", "Inscrito em"];
     const rows = list.map((r) => [
-      r.attendee_name, r.attendee_cpf ?? "", r.attendee_phone ?? "", r.attendee_email ?? "", r.event_lots?.name ?? "", r.quantity, Number(r.total),
+      r.attendee_name, r.is_child ? "Criança" : "Adulto", r.is_child ? (r.guardian_name ?? "") : "", EVENT_DOC_LABEL[r.attendee_doc_type] ?? "CPF", r.attendee_doc_number ?? r.attendee_cpf ?? "", dateBR(r.attendee_birth_date), registrationAge(r) ?? "", r.is_child ? "" : religionLabel(r.attendee_religion), r.attendee_institution ?? "", r.attendee_phone ?? "", r.attendee_email ?? "", r.event_lots?.name ?? "", r.quantity, Number(r.total),
       `${(r.event_payments ?? []).filter((p) => p.status === "paid").length}/${(r.event_payments ?? []).length}`,
       REGISTRATION_STATUS[r.status] ?? r.status, r.image_consent ? `Autorizado em ${fmtDateTime(r.image_consent_at)}` : "Não solicitado/sem aceite", fmtDateTime(r.created_at),
     ]);
@@ -280,7 +305,7 @@ function Registrations({ eventId, title, onChange }: { eventId: string; title: s
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5"><Label>Buscar</Label><Input placeholder="Nome ou CPF" value={search} onChange={(e) => setSearch(e.target.value)} className="w-56" /></div>
+        <div className="space-y-1.5"><Label>Buscar</Label><Input placeholder="Nome ou documento" value={search} onChange={(e) => setSearch(e.target.value)} className="w-56" /></div>
         <div className="space-y-1.5">
           <Label>Situação</Label>
           <Select value={filter} onValueChange={setFilter}>
@@ -311,7 +336,10 @@ function Registrations({ eventId, title, onChange }: { eventId: string; title: s
               const claimed = pays.filter((p) => p.status === "claimed").length;
               return (
                 <tr key={r.id} className="border-b last:border-0">
-                  <td className="p-4"><p className="font-medium text-foreground">{r.attendee_name}</p><p className="text-xs text-muted-foreground">{r.attendee_phone}</p></td>
+                  <td className="p-4">
+                    <p className="font-medium text-foreground">{r.attendee_name}{r.is_child && <Badge variant="outline" className="ml-2">Criança</Badge>}{r.is_invite && <Badge variant="outline" className="ml-2">Convite</Badge>}{(r.event_ticket_removals ?? []).length > 0 && <Badge variant="outline" className="ml-2">{(r.event_ticket_removals ?? []).reduce((a, x) => a + x.tickets_removed, 0)} removido(s)</Badge>}</p>
+                    <p className="text-xs text-muted-foreground">{r.is_child ? `Filho(a) de ${r.guardian_name ?? "—"}${r.child_age != null ? ` · ${r.child_age} anos` : ""}` : r.attendee_phone}</p>
+                  </td>
                   <td className="p-4 text-muted-foreground">{r.event_lots?.name} × {r.quantity}</td>
                   <td className="p-4 text-foreground">{r.total > 0 ? moneyBR(r.total) : "Gratuito"}</td>
                   <td className="p-4 text-muted-foreground">
@@ -329,7 +357,7 @@ function Registrations({ eventId, title, onChange }: { eventId: string; title: s
 
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
-          {open && <RegistrationDetail reg={open} onChange={() => { regs.refetch(); onChange(); }} />}
+          {open && <RegistrationDetail reg={open} eventTitle={title} eventDate={fmtDateTime(startsAt)} onChange={() => { regs.refetch(); onChange(); }} />}
         </DialogContent>
       </Dialog>
     </div>
@@ -340,9 +368,10 @@ type RegRow = Tables<"event_registrations"> & {
   event_lots: { name: string } | null;
   event_payments: Tables<"event_payments">[] | null;
   event_tickets: Tables<"event_tickets">[] | null;
+  event_ticket_removals: Tables<"event_ticket_removals">[] | null;
 };
 
-function RegistrationDetail({ reg, onChange }: { reg: RegRow; onChange: () => void }) {
+function RegistrationDetail({ reg, eventTitle, eventDate, onChange }: { reg: RegRow; eventTitle: string; eventDate: string; onChange: () => void }) {
   const pays = [...(reg.event_payments ?? [])].sort((a, b) => a.installment_no - b.installment_no);
   const tickets = [...(reg.event_tickets ?? [])].sort((a, b) => a.seq - b.seq);
   const run = useMutation({
@@ -363,7 +392,18 @@ function RegistrationDetail({ reg, onChange }: { reg: RegRow; onChange: () => vo
       <div className="space-y-5 text-sm">
         <div className="grid gap-1 text-muted-foreground">
           <p>{reg.event_lots?.name} × {reg.quantity} · {reg.total > 0 ? moneyBR(reg.total) : "Gratuito"}</p>
-          <p>CPF: {reg.attendee_cpf || "—"} · Tel.: {reg.attendee_phone || "—"}</p>
+          <p>{EVENT_DOC_LABEL[reg.attendee_doc_type] ?? "CPF"}{reg.is_child ? " da criança" : ""}: {reg.attendee_doc_number || reg.attendee_cpf || "—"} · Tel.{reg.is_child ? " do responsável" : ""}: {reg.attendee_phone || "—"}</p>
+          {reg.is_child ? (
+            <>
+              <p>Inscrição de criança · Responsável: {reg.guardian_name || "—"}</p>
+              <p>Idade: {reg.child_age != null ? `${reg.child_age} anos` : "—"}</p>
+            </>
+          ) : (
+            <>
+              <p>Nascimento: {dateBR(reg.attendee_birth_date)}{ageFrom(reg.attendee_birth_date) !== null ? ` (${ageFrom(reg.attendee_birth_date)} anos)` : ""}</p>
+              <p>Religião: {religionLabel(reg.attendee_religion)} · Instituição: {reg.attendee_institution || "—"}</p>
+            </>
+          )}
           <p>{reg.attendee_email}</p>
           <p>Uso de imagem: {reg.image_consent ? `autorizado em ${fmtDateTime(reg.image_consent_at)}` : "sem aceite registrado"}</p>
           <p>Inscrito em {fmtDateTime(reg.created_at)}{reg.released_manually ? " · ingresso liberado manualmente" : ""}</p>
@@ -391,14 +431,16 @@ function RegistrationDetail({ reg, onChange }: { reg: RegRow; onChange: () => vo
           </div>
         )}
 
-        {tickets.length > 0 && (
-          <div>
-            <p className="font-medium text-foreground">Ingressos</p>
-            <ul className="mt-2 space-y-1 text-muted-foreground">
-              {tickets.map((t) => <li key={t.id}>{t.holder_name} — {TICKET_STATUS[t.status] ?? t.status}</li>)}
-            </ul>
-          </div>
-        )}
+        <TicketRemoval
+          reg={reg}
+          tickets={tickets}
+          removals={reg.event_ticket_removals ?? []}
+          eventTitle={eventTitle}
+          eventDate={eventDate}
+          lotName={reg.event_lots?.name ?? ""}
+          paidSum={pays.filter((p) => p.status === "paid").reduce((a, p) => a + Number(p.amount), 0)}
+          onChange={() => { void purgeStorageTrash(); onChange(); }}
+        />
 
         <div className="flex flex-wrap gap-2 border-t pt-4">
           {reg.status === "pending" && (

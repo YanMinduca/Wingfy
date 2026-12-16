@@ -316,17 +316,28 @@ export type Database = {
       }
       event_registrations: {
         Row: {
+          attendee_birth_date: string | null
           attendee_cpf: string | null
+          attendee_doc_type: string
+          attendee_doc_number: string | null
           attendee_email: string | null
+          attendee_institution: string | null
           attendee_name: string
           attendee_phone: string | null
+          attendee_religion: string | null
           cancelled_at: string | null
+          child_age: number | null
           created_at: string
           event_id: string
+          guardian_name: string | null
           id: string
           image_consent: boolean
           image_consent_at: string | null
           installments: number
+          invited_by: string | null
+          is_child: boolean
+          account_linked: boolean
+          is_invite: boolean
           lot_id: string
           member_id: string | null
           quantity: number
@@ -339,17 +350,28 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attendee_birth_date?: string | null
           attendee_cpf?: string | null
+          attendee_doc_type?: string
+          attendee_doc_number?: string | null
           attendee_email?: string | null
+          attendee_institution?: string | null
           attendee_name: string
           attendee_phone?: string | null
+          attendee_religion?: string | null
           cancelled_at?: string | null
+          child_age?: number | null
           created_at?: string
           event_id: string
+          guardian_name?: string | null
           id?: string
           image_consent?: boolean
           image_consent_at?: string | null
           installments?: number
+          invited_by?: string | null
+          is_child?: boolean
+          account_linked?: boolean
+          is_invite?: boolean
           lot_id: string
           member_id?: string | null
           quantity: number
@@ -362,17 +384,26 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attendee_birth_date?: string | null
           attendee_cpf?: string | null
           attendee_email?: string | null
+          attendee_institution?: string | null
           attendee_name?: string
           attendee_phone?: string | null
+          attendee_religion?: string | null
           cancelled_at?: string | null
+          child_age?: number | null
           created_at?: string
           event_id?: string
+          guardian_name?: string | null
           id?: string
           image_consent?: boolean
           image_consent_at?: string | null
           installments?: number
+          invited_by?: string | null
+          is_child?: boolean
+          account_linked?: boolean
+          is_invite?: boolean
           lot_id?: string
           member_id?: string | null
           quantity?: number
@@ -408,6 +439,60 @@ export type Database = {
           },
         ]
       }
+      event_ticket_removals: {
+        Row: {
+          event_id: string
+          holder_names: string[]
+          id: string
+          reason: string
+          refund_due: number
+          registration_cancelled: boolean
+          registration_id: string
+          removed_at: string
+          removed_by: string | null
+          tickets_removed: number
+        }
+        Insert: {
+          event_id: string
+          holder_names?: string[]
+          id?: string
+          reason: string
+          refund_due?: number
+          registration_cancelled?: boolean
+          registration_id: string
+          removed_at?: string
+          removed_by?: string | null
+          tickets_removed: number
+        }
+        Update: {
+          event_id?: string
+          holder_names?: string[]
+          id?: string
+          reason?: string
+          refund_due?: number
+          registration_cancelled?: boolean
+          registration_id?: string
+          removed_at?: string
+          removed_by?: string | null
+          tickets_removed?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_ticket_removals_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_ticket_removals_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: false
+            referencedRelation: "event_registrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_tickets: {
         Row: {
           checked_in_at: string | null
@@ -418,6 +503,7 @@ export type Database = {
           holder_name: string
           id: string
           registration_id: string
+          removal_id: string | null
           seq: number
           short_code: string
           status: string
@@ -431,6 +517,7 @@ export type Database = {
           holder_name: string
           id?: string
           registration_id: string
+          removal_id?: string | null
           seq: number
           short_code?: string
           status?: string
@@ -444,6 +531,7 @@ export type Database = {
           holder_name?: string
           id?: string
           registration_id?: string
+          removal_id?: string | null
           seq?: number
           short_code?: string
           status?: string
@@ -463,13 +551,23 @@ export type Database = {
             referencedRelation: "event_registrations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "event_tickets_removal_id_fkey"
+            columns: ["removal_id"]
+            isOneToOne: false
+            referencedRelation: "event_ticket_removals"
+            referencedColumns: ["id"]
+          },
         ]
       }
       events: {
         Row: {
           accepts_card: boolean
+          allow_child_registration: boolean
           allow_installments: boolean
+          ask_religion: boolean
           audience: string
+          child_registration_notice: string | null
           created_at: string
           created_by: string | null
           description: string | null
@@ -479,6 +577,9 @@ export type Database = {
           location: string | null
           max_installments: number
           max_per_person: number | null
+          media_path: string | null
+          media_type: string | null
+          media_url: string | null
           payment_enabled: boolean
           published: boolean
           registration_closes_at: string | null
@@ -491,8 +592,11 @@ export type Database = {
         }
         Insert: {
           accepts_card?: boolean
+          allow_child_registration?: boolean
           allow_installments?: boolean
+          ask_religion?: boolean
           audience?: string
+          child_registration_notice?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -502,6 +606,9 @@ export type Database = {
           location?: string | null
           max_installments?: number
           max_per_person?: number | null
+          media_path?: string | null
+          media_type?: string | null
+          media_url?: string | null
           payment_enabled?: boolean
           published?: boolean
           registration_closes_at?: string | null
@@ -514,8 +621,11 @@ export type Database = {
         }
         Update: {
           accepts_card?: boolean
+          allow_child_registration?: boolean
           allow_installments?: boolean
+          ask_religion?: boolean
           audience?: string
+          child_registration_notice?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -525,6 +635,9 @@ export type Database = {
           location?: string | null
           max_installments?: number
           max_per_person?: number | null
+          media_path?: string | null
+          media_type?: string | null
+          media_url?: string | null
           payment_enabled?: boolean
           published?: boolean
           registration_closes_at?: string | null
@@ -727,6 +840,44 @@ export type Database = {
         }
         Relationships: []
       }
+      member_activity: {
+        Row: {
+          account_email: string | null
+          account_name: string | null
+          created_at: string
+          id: string
+          kind: string
+          member_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          account_email?: string | null
+          account_name?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          member_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          account_email?: string | null
+          account_name?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          member_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_activity_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       members: {
         Row: {
           address: string | null
@@ -740,6 +891,8 @@ export type Database = {
           church_role_id: string | null
           city: string | null
           cpf: string | null
+          id_doc_type: string | null
+          id_doc_number: string | null
           created_at: string
           department: string | null
           email: string | null
@@ -754,6 +907,9 @@ export type Database = {
           photo_path: string | null
           registration_number: string | null
           rg: string | null
+          signup_event_id: string | null
+          signup_event_title: string | null
+          signup_source: string | null
           status: string
           updated_at: string
           user_id: string | null
@@ -771,6 +927,8 @@ export type Database = {
           church_role_id?: string | null
           city?: string | null
           cpf?: string | null
+          id_doc_type?: string | null
+          id_doc_number?: string | null
           created_at?: string
           department?: string | null
           email?: string | null
@@ -785,6 +943,9 @@ export type Database = {
           photo_path?: string | null
           registration_number?: string | null
           rg?: string | null
+          signup_event_id?: string | null
+          signup_event_title?: string | null
+          signup_source?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
@@ -816,6 +977,9 @@ export type Database = {
           photo_path?: string | null
           registration_number?: string | null
           rg?: string | null
+          signup_event_id?: string | null
+          signup_event_title?: string | null
+          signup_source?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
@@ -827,6 +991,13 @@ export type Database = {
             columns: ["church_role_id"]
             isOneToOne: false
             referencedRelation: "church_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "members_signup_event_id_fkey"
+            columns: ["signup_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
         ]
@@ -1158,9 +1329,10 @@ export type Database = {
         }[]
       }
       ensure_visitor_profile: {
-        Args: { _cpf: string; _name: string; _phone: string }
+        Args: { _birth_date?: string; _cpf: string; _id_number?: string; _id_type?: string; _name: string; _phone: string }
         Returns: string
       }
+      set_my_birth_date: { Args: { _birth_date: string }; Returns: undefined }
       event_admin_stats: { Args: { _event: string }; Returns: Json }
       is_valid_cpf: { Args: { _cpf: string }; Returns: boolean }
       public_event: { Args: { _slug: string }; Returns: Json }
@@ -1172,6 +1344,9 @@ export type Database = {
           ends_at: string | null
           id: string
           location: string | null
+          media_path: string | null
+          media_type: string | null
+          media_url: string | null
           min_price: number | null
           payment_enabled: boolean
           registration_closes_at: string | null
@@ -1183,18 +1358,96 @@ export type Database = {
           title: string
         }[]
       }
+      register_child_for_event: {
+        Args: {
+          _child_age: number
+          _child_cpf: string
+          _child_name: string
+          _event: string
+          _image_consent?: boolean
+          _installments?: number
+          _lot: string
+        }
+        Returns: string
+      }
       register_for_event: {
         Args: {
           _cpf: string
           _event: string
           _image_consent?: boolean
           _installments?: number
+          _institution?: string
           _lot: string
           _quantity: number
+          _religion?: string
+          _id_number?: string
+          _id_type?: string
         }
         Returns: string
       }
+      backup_last: {
+        Args: never
+        Returns: { bytes: number; created_at: string; files: number; rows: number; source: string; tables: number }[]
+      }
+      backup_record: {
+        Args: { _bytes: number; _files: number; _rows: number; _source?: string; _tables: number }
+        Returns: undefined
+      }
+      backup_storage_objects: { Args: never; Returns: { bucket: string; name: string; size: number }[] }
+      backup_table_page: { Args: { _limit?: number; _offset?: number; _table: string }; Returns: Json }
+      backup_tables: { Args: never; Returns: { row_count: number; table_name: string }[] }
+      delete_activity_logs: { Args: { _before?: string; _ids?: string[] }; Returns: number }
+      delete_ticket_removal_log: { Args: { _id: string }; Returns: undefined }
+      trash_empty: { Args: never; Returns: number }
+      trash_items: {
+        Args: { _id: number }
+        Returns: { id: number; label: string | null; row_data: Json; table_name: string }[]
+      }
+      trash_list: {
+        Args: { _limit?: number; _offset?: number; _search?: string; _table?: string }
+        Returns: {
+          deleted_at: string
+          deleted_by_name: string | null
+          expires_at: string
+          id: number
+          items: number
+          label: string | null
+          table_name: string
+          total: number
+        }[]
+      }
+      trash_purge: { Args: { _ids: number[] }; Returns: number }
+      trash_restore: { Args: { _id: number }; Returns: Json }
+      trash_stats: { Args: never; Returns: Json }
       release_event_registration: { Args: { _reg: string }; Returns: undefined }
+      create_event_invite: {
+        Args: {
+          _birth_date: string
+          _cpf: string
+          _event: string
+          _institution?: string
+          _lot: string
+          _name: string
+          _phone: string
+          _religion?: string
+          _user?: string
+          _id_number?: string
+          _id_type?: string
+        }
+        Returns: Json
+      }
+      link_event_invite: { Args: { _reg: string; _user?: string }; Returns: Json }
+      search_invite_accounts: { Args: { _q: string }; Returns: Json }
+      list_event_invites: { Args: { _event: string }; Returns: Json }
+      remove_event_tickets: {
+        Args: {
+          _quantity?: number
+          _reason: string
+          _reg: string
+          _ticket_ids?: string[]
+        }
+        Returns: Json
+      }
       set_event_payment_status: {
         Args: { _payment: string; _status: string }
         Returns: undefined
@@ -1214,6 +1467,23 @@ export type Database = {
       claim_member: {
         Args: { _cpf: string; _member: string }
         Returns: string
+      }
+      link_member_account: {
+        Args: { _member: string; _user: string }
+        Returns: string
+      }
+      unlink_member_account: {
+        Args: { _member: string }
+        Returns: string
+      }
+      list_accounts_for_linking: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_email: string | null
+          account_id: string
+          account_name: string | null
+          member_id: string | null
+        }[]
       }
       find_member_duplicates: {
         Args: { _cpf: string; _exclude?: string; _name: string; _rg: string }
@@ -1238,6 +1508,24 @@ export type Database = {
         }[]
       }
       norm_name: { Args: { _s: string }; Returns: string }
+      norm_phone: { Args: { _s: string }; Returns: string }
+      needs_member_onboarding: { Args: Record<PropertyKey, never>; Returns: boolean }
+      find_member_matches: {
+        Args: { _cpf: string; _email: string; _phone: string; _rg: string }
+        Returns: {
+          cpf_last2: string | null
+          matched_by: string[]
+          member_email: string | null
+          member_id: string
+          member_name: string
+          member_photo: string | null
+          needs_cpf: boolean
+        }[]
+      }
+      claim_member_match: {
+        Args: { _confirm_cpf?: string; _cpf: string; _email: string; _member: string; _phone: string; _rg: string }
+        Returns: string
+      }
       has_permission: {
         Args: { _permission: string; _user_id: string }
         Returns: boolean

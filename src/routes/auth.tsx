@@ -1,15 +1,24 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ResendConfirmation } from "@/components/auth/ResendConfirmation";
+import { ForgotPasswordCard } from "@/components/auth/ForgotPasswordCard";
+import { PrivacyConsent } from "@/components/auth/PrivacyConsent";
+import { privacyConsentMetadata } from "@/lib/privacy";
+import { recordSend } from "@/lib/resend-limit";
 import { Label } from "@/components/ui/label";
 import { hasBackend } from "@/lib/backend";
-import { supabase } from "@/integrations/supabase/client";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/integrations/supabase/demo-client";
 import { EcclesLogo } from "@/components/brand/EcclesLogo";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (s: Record<string, unknown>): { next?: string | undefined; mode?: "up" | undefined } => ({
+    next: typeof s['next'] === 'string' && /^\/eventos\/[a-z0-9-]+$/.test(s['next']) ? s['next'] : undefined,
+    mode: s['mode'] === 'up' ? 'up' : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Entrar — Eccles" },
@@ -21,36 +30,74 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const { next, mode: initialMode } = Route.useSearch();
+  const [mode, setMode] = useState<"in" | "up" | "forgot">(initialMode ?? "in");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState(hasBackend ? "" : DEMO_EMAIL);
   const [password, setPassword] = useState(hasBackend ? "" : DEMO_PASSWORD);
   const [loading, setLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const navigate = useNavigate();
+  const redirectTo = typeof window === "undefined" ? "" : window.location.origin + (next ?? "/painel");
 
-  async function enter(address: string, pass: string) {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (mode === "up" && !accepted) {
+      toast.error(
+        "Para criar a conta, marque que você leu e concorda com a Política de Privacidade.",
+      );
+      return;
+    }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: address, password: pass });
-      if (error) throw error;
-      navigate({ to: "/painel" });
+      if (mode === "in") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        navigate({ to: next ?? '/painel' });
+      } else {
+        const { data: signed, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin + (next ?? "/painel"), data: { full_name: name, ...privacyConsentMetadata() } },
+        });
+        if (error) throw error;
+        if (signed.session && next) {
+          toast.success("Conta criada!");
+          navigate({ to: next });
+          return;
+        }
+        toast.success("Conta criada! Confira seu e-mail para confirmar o cadastro.");
+        recordSend(email, { resend: false });
+        setPendingEmail(email);
+        setMode("in");
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao entrar");
+      const message = err instanceof Error ? err.message : "Erro ao entrar";
+      if (/email not confirmed/i.test(message)) {
+        setPendingEmail(email);
+        toast.error("Confirme seu e-mail antes de entrar. Enviamos um link para a sua caixa de entrada.");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    void enter(email, password);
+  if (mode === "forgot") {
+    return (
+      <ForgotPasswordCard email={email} onEmailChange={setEmail} onBack={() => setMode("in")} />
+    );
   }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-primary-soft px-4">
       <div className="w-full max-w-sm rounded-3xl border bg-card p-8 shadow-soft">
-        <Link to="/" className="font-display text-xl font-extrabold text-foreground">
+        <Link to="/" className="font-display text-xl text-foreground">
           <EcclesLogo />
         </Link>
-        <h1 className="mt-6 text-2xl text-foreground">Entrar</h1>
+        <h1 className="mt-6 text-2xl text-foreground">{mode === "in" ? "Entrar" : "Criar conta"}</h1>
         {!hasBackend && (
           <div role="note" className="mt-4 rounded-xl border border-primary/30 bg-primary-soft p-3 text-sm text-foreground">
             <p className="font-semibold">Modo demonstração</p>
@@ -60,24 +107,50 @@ function AuthPage() {
           </div>
         )}
         <form onSubmit={submit} className="mt-6 space-y-4">
+          {mode === "up" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="name">Nome completo</Label>
+              <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pw">Senha</Label>
-            <Input id="pw" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input id="pw" type="password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
+          {mode === "up" && <PrivacyConsent checked={accepted} onCheckedChange={setAccepted} />}
+          {mode === "in" && (
+            <div className="-mt-1 text-right">
+              <button
+                type="button"
+                className="text-sm text-primary hover:underline"
+                onClick={() => setMode("forgot")}
+              >
+                Esqueci minha senha
+              </button>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Aguarde..." : "Entrar"}
+            {loading ? "Aguarde..." : mode === "in" ? "Entrar" : "Criar conta"}
           </Button>
         </form>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          Ainda não tem uma igreja?{" "}
-          <Link to="/cadastro" className="font-semibold text-primary hover:underline">
-            Criar minha igreja
-          </Link>
-        </p>
+        {/* Conta sem igreja só para quem vem de um evento; os demais criam a igreja em /cadastro. */}
+        {next || initialMode === "up" ? (
+          <button type="button" className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+            {mode === "in" ? "Não tem conta? Criar conta" : "Já tem conta? Entrar"}
+          </button>
+        ) : (
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            Ainda não tem uma igreja?{" "}
+            <Link to="/cadastro" className="font-semibold text-primary hover:underline">
+              Criar minha igreja
+            </Link>
+          </p>
+        )}
+        {pendingEmail && <ResendConfirmation email={pendingEmail} redirectTo={redirectTo} />}
       </div>
     </div>
   );

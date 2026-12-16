@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Search, Check, X, Link2, Copy, Download, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Check, X, Link2, Copy, Download, Eye, UserRoundCheck, UserRoundPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccess } from "@/hooks/use-access";
 import { Switch } from "@/components/ui/switch";
@@ -17,11 +17,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MemberForm, MemberAvatar, emptyMember, type MemberDraft } from "@/components/members/MemberForm";
 import { APPROVAL_LABELS, MEMBER_STATUS, ageFrom, dateBR } from "@/lib/church";
 import { downloadXls } from "@/lib/export";
+import { AccountBadge, LinkAccountDialog, useAccountLinks, useRecentLinks } from "@/components/members/MemberAccountLink";
+import { UnlinkedAccounts } from "@/components/members/UnlinkedAccounts";
+import { isRecentLink } from "@/lib/recent-link";
 import { OptimizePhotosButton } from "@/components/members/OptimizePhotosButton";
 import { copyText } from "@/lib/clipboard";
 import { purgeStorageTrash } from "@/lib/storage-trash";
 import { memberSaveError, saveMemberDepartmentLinks } from "@/lib/departments";
 import { useChurchRoles, useDepartments, useMemberDepartments } from "@/hooks/use-departments";
+import { useAllMembers } from "@/hooks/use-members";
+import { RecentActivity } from "@/components/members/RecentActivity";
+import { splitVisitors } from "@/lib/visitors";
+import { SORT_OPTIONS, countByStatus, sortMembers, type SortKey } from "@/lib/member-list";
 
 export const Route = createFileRoute("/_authenticated/painel/membros")({
   head: () => siteMeta("Membros — Eccles", "Cadastros, aprovação e convites do Eccles."),
@@ -29,10 +36,20 @@ export const Route = createFileRoute("/_authenticated/painel/membros")({
 });
 
 function MembersPage() {
-  const { can, data: access } = useAccess();
+  const { can, isFullAccess, data: access } = useAccess();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
+  const [accountFilter, setAccountFilter] = useState("todos");
+  const [sortKey, setSortKey] = useState<SortKey>("nome_asc");
+  const [linking, setLinking] = useState<{ id: string; full_name: string; user_id: string | null } | null>(null);
+  const accountLinks = useAccountLinks(isFullAccess);
+  const recentLinks = useRecentLinks(can("view_members"));
+  const recentLinkAt = (id: string) => {
+    const at = recentLinks.data?.get(id);
+    return isRecentLink(at) ? at : undefined;
+  };
+  const accountEmail = (userId: string | null) => (userId ? accountLinks.data?.find((a) => a.account_id === userId)?.account_email ?? null : null);
   const [editing, setEditing] = useState<MemberDraft | null>(null);
   const [notes, setNotes] = useState("");
   const [deptIds, setDeptIds] = useState<string[]>([]);
@@ -45,14 +62,7 @@ function MembersPage() {
   const memberDepts = useMemberDepartments(can("view_members") || can("view_departments"));
   const deptNames = (id: string) => (memberDepts.data?.get(id) ?? []).map((d) => d.name);
 
-  const { data = [], isLoading } = useQuery({
-    queryKey: ["members"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("members").select("*").order("full_name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { data = [], isLoading } = useAllMembers();
 
   async function openEdit(m: MemberDraft) {
     setEditing(m);
@@ -128,17 +138,29 @@ function MembersPage() {
 
   if (!can("view_members")) return <p className="text-muted-foreground">Você não tem acesso a esta área.</p>;
 
-  const approved = data.filter((m) => m.approval_status !== "pendente");
-  const pending = data.filter((m) => m.approval_status === "pendente");
-  const filtered = approved.filter(
+  // Quem tem status "visitante" fica na página Visitantes, separado dos membros.
+  const { members: people, visitors } = splitVisitors(data);
+  const approved = people.filter((m) => m.approval_status !== "pendente");
+  const pending = people.filter((m) => m.approval_status === "pendente");
+  const filtered = sortMembers(approved, sortKey).filter(
     (m) =>
       (statusFilter === "todos" || m.status === statusFilter) &&
+      (accountFilter === "todos" || (accountFilter === "recentes" ? !!m.user_id && !!recentLinkAt(m.id) : accountFilter === "com_conta" ? !!m.user_id : !m.user_id)) &&
       (m.full_name.toLowerCase().includes(search.toLowerCase()) || (m.cpf ?? "").includes(search) || (m.registration_number ?? "").toLowerCase().includes(search.toLowerCase())),
   );
 
+  const unlinkedAccounts = (accountLinks.data ?? []).filter((a) => !a.member_id).length;
+  const withAccount = approved.filter((m) => !!m.user_id).length;
+  const statusCounts = countByStatus(approved);
+  // Voluntários e líderes não são status: vêm dos departamentos e dos cargos de liderança
+  const leaderMemberIds = new Set((departments.data ?? []).flatMap((d) => d.leader_member_ids ?? []));
+  const leadershipRoleIds = new Set((roles.data ?? []).filter((r) => r.is_leadership).map((r) => r.id));
+  const volunteersCount = approved.filter((m) => (memberDepts.data?.get(m.id)?.length ?? 0) > 0).length;
+  const leadersCount = approved.filter((m) => leaderMemberIds.has(m.id) || (!!m.church_role_id && leadershipRoleIds.has(m.church_role_id))).length;
+
   function exportXls() {
-    const head = ["Matrícula", "Nome", "Nascimento", "Idade", "CPF", "RG", "Telefone", "E-mail", "Endereço", "Bairro", "Cidade", "CEP", "Estado civil", "Filiação", "Batizado", "Data batismo", "Igreja do batismo", "Departamento", "Cargo", "Status"];
-    const rows = filtered.map((m) => [m.registration_number, m.full_name, dateBR(m.birth_date), ageFrom(m.birth_date) ?? "", m.cpf, m.rg, m.phone, m.email, m.address, m.neighborhood, m.city, m.zip_code, m.marital_status, dateBR(m.affiliated_on), m.baptized ? "Sim" : "Não", dateBR(m.baptism_date), m.baptism_church, deptNames(m.id).join(", "), roleName(m.church_role_id), MEMBER_STATUS[m.status] ?? m.status]);
+    const head = ["Matrícula", "Nome", "Nascimento", "Idade", "CPF", "RG", "Telefone", "E-mail", "Endereço", "Bairro", "Cidade", "CEP", "Estado civil", "Filiação", "Batizado", "Data batismo", "Igreja do batismo", "Departamento", "Cargo", "Status", "Conta"];
+    const rows = filtered.map((m) => [m.registration_number, m.full_name, dateBR(m.birth_date), ageFrom(m.birth_date) ?? "", m.cpf, m.rg, m.phone, m.email, m.address, m.neighborhood, m.city, m.zip_code, m.marital_status, dateBR(m.affiliated_on), m.baptized ? "Sim" : "Não", dateBR(m.baptism_date), m.baptism_church, deptNames(m.id).join(", "), roleName(m.church_role_id), MEMBER_STATUS[m.status] ?? m.status, m.user_id ? "Com conta" : "Sem conta"]);
     downloadXls("membros", [head, ...rows], "Membros");
   }
 
@@ -160,10 +182,13 @@ function MembersPage() {
         </div>
       </div>
 
+      <RecentActivity enabled={can("view_members")} />
+
       <Tabs defaultValue="lista" className="mt-6">
         <TabsList>
           <TabsTrigger value="lista">Cadastrados ({approved.length})</TabsTrigger>
           <TabsTrigger value="pendentes">Pendentes {pending.length > 0 && <Badge className="ml-2">{pending.length}</Badge>}</TabsTrigger>
+          {isFullAccess && <TabsTrigger value="sem-cadastro">Contas sem cadastro {unlinkedAccounts > 0 && <Badge variant="secondary" className="ml-2">{unlinkedAccounts}</Badge>}</TabsTrigger>}
           {can("invite_member") && <TabsTrigger value="convites">Convites</TabsTrigger>}
         </TabsList>
 
@@ -177,10 +202,57 @@ function MembersPage() {
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos os status</SelectItem>
-                {Object.entries(MEMBER_STATUS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+                {Object.entries(MEMBER_STATUS).filter(([k]) => k !== "visitante").map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+              <SelectTrigger className="w-56" aria-label="Ordenar por"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Com e sem conta</SelectItem>
+                <SelectItem value="com_conta">Com conta</SelectItem>
+                <SelectItem value="sem_conta">Sem conta</SelectItem>
+                <SelectItem value="recentes">Cadastro recente</SelectItem>
               </SelectContent>
             </Select>
           </div>
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Quantidade por status">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("todos")}
+              className={`rounded-full border px-3 py-1 text-sm ${statusFilter === "todos" ? "border-primary bg-primary-soft text-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}
+            >
+              Total <strong className="text-foreground">{approved.length}</strong>
+            </button>
+            {statusCounts.map((s) => (
+              <button
+                key={s.status}
+                type="button"
+                onClick={() => setStatusFilter(s.status)}
+                className={`rounded-full border px-3 py-1 text-sm ${statusFilter === s.status ? "border-primary bg-primary-soft text-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}
+              >
+                {s.label} <strong className="text-foreground">{s.count}</strong>
+              </button>
+            ))}
+            <span className="rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground">
+              Voluntários <strong className="text-foreground">{volunteersCount}</strong>
+            </span>
+            <span className="rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground">
+              Líderes <strong className="text-foreground">{leadersCount}</strong>
+            </span>
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">{withAccount} com conta · {approved.length - withAccount} sem conta (de {approved.length} cadastrados)</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Visitantes ficam em uma página própria.{" "}
+            <Link to="/painel/visitantes" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+              <UserRoundPlus className="h-3.5 w-3.5" /> Ver visitantes ({visitors.length})
+            </Link>
+          </p>
           <div className="mt-4 overflow-x-auto rounded-2xl border bg-card">
             <table className="w-full text-sm">
               <thead className="border-b text-left text-muted-foreground">
@@ -189,12 +261,13 @@ function MembersPage() {
                   <th className="p-4 font-medium">Contato</th>
                   <th className="p-4 font-medium">Outros</th>
                   <th className="p-4 font-medium">Status</th>
+                  <th className="p-4 font-medium">Conta</th>
                   <th className="p-4" />
                 </tr>
               </thead>
               <tbody>
-                {isLoading && <tr><td className="p-4 text-muted-foreground" colSpan={5}>Carregando...</td></tr>}
-                {!isLoading && filtered.length === 0 && <tr><td className="p-6 text-center text-muted-foreground" colSpan={5}>Nenhum membro encontrado.</td></tr>}
+                {isLoading && <tr><td className="p-4 text-muted-foreground" colSpan={6}>Carregando...</td></tr>}
+                {!isLoading && filtered.length === 0 && <tr><td className="p-6 text-center text-muted-foreground" colSpan={6}>Nenhum membro encontrado.</td></tr>}
                 {filtered.map((m) => {
                   const age = ageFrom(m.birth_date);
                   return (
@@ -204,6 +277,9 @@ function MembersPage() {
                           <MemberAvatar path={m.photo_path} />
                           <div>
                             <Link to="/painel/membro/$id" params={{ id: m.id }} className="font-medium text-foreground hover:text-primary hover:underline">{m.full_name}</Link>
+                            {m.user_id && recentLinkAt(m.id) && (
+                              <Badge className="ml-2" title={`Conta vinculada em ${dateBR(recentLinkAt(m.id))}`}>Cadastro recente</Badge>
+                            )}
                             <p className="text-xs text-muted-foreground">{[m.registration_number ? `Matrícula ${m.registration_number}` : "", age !== null ? `${age} anos` : "", m.baptized ? "Batizado" : ""].filter(Boolean).join(" · ")}</p>
                           </div>
                         </div>
@@ -214,11 +290,13 @@ function MembersPage() {
                         <Badge variant={m.status === "membro_ativo" ? "default" : "secondary"}>{MEMBER_STATUS[m.status] ?? m.status}</Badge>
                         {m.approval_status === "recusado" && <p className="mt-1 text-xs text-destructive">Recusado</p>}
                       </td>
+                      <td className="p-4"><AccountBadge linked={!!m.user_id} email={accountEmail(m.user_id)} /></td>
                       <td className="whitespace-nowrap p-4 text-right">
                         <Button size="icon" variant="ghost" asChild aria-label="Ver perfil"><Link to="/painel/membro/$id" params={{ id: m.id }}><Eye className="h-4 w-4" /></Link></Button>
+                        {isFullAccess && <Button size="icon" variant="ghost" aria-label={m.user_id ? "Ver conta vinculada" : "Vincular conta"} title={m.user_id ? "Ver conta vinculada" : "Vincular conta"} onClick={() => setLinking({ id: m.id, full_name: m.full_name, user_id: m.user_id })}><UserRoundCheck className="h-4 w-4" /></Button>}
                         {can("edit_member") && <Button size="icon" variant="ghost" onClick={() => openEdit({ ...m })}><Pencil className="h-4 w-4" /></Button>}
                         {can("delete_member") && (
-                          <Button size="icon" variant="ghost" onClick={() => confirm(`Excluir ${m.full_name}?`) && remove.mutate(m.id)}><Trash2 className="h-4 w-4" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => confirm(`Excluir ${m.full_name}? Fica na lixeira por 30 dias.`) && remove.mutate(m.id)}><Trash2 className="h-4 w-4" /></Button>
                         )}
                       </td>
                     </tr>
@@ -264,12 +342,20 @@ function MembersPage() {
           )}
         </TabsContent>
 
+        {isFullAccess && (
+          <TabsContent value="sem-cadastro">
+            <UnlinkedAccounts accounts={accountLinks.data ?? []} loading={accountLinks.isLoading} />
+          </TabsContent>
+        )}
+
         {can("invite_member") && (
           <TabsContent value="convites">
             <Invites uid={access?.uid ?? null} />
           </TabsContent>
         )}
       </Tabs>
+
+      {isFullAccess && <LinkAccountDialog member={linking} accounts={accountLinks.data ?? []} onClose={() => setLinking(null)} />}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">

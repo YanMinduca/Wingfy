@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Users,
+  UserRoundPlus,
   Wallet,
   HandCoins,
   ShieldCheck,
@@ -16,6 +17,9 @@ import {
   Bell,
   CalendarClock,
   Building2,
+  ScrollText,
+  Trash2,
+  DatabaseBackup,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,8 +79,9 @@ function PanelLayout() {
       show: can("view_prayer_requests"),
     },
     { to: "/painel/membros", label: "Membros", icon: Users, show: can("view_members") },
+    { to: "/painel/visitantes", label: "Visitantes", icon: UserRoundPlus, show: can("view_members") },
     { to: "/painel/departamentos", label: "Departamentos", icon: Network, show: canViewDepartments },
-    { to: "/painel/eventos", label: "Eventos", icon: CalendarDays, show: can("manage_events") || can("verify_event_payments") || can("checkin_events") },
+    { to: "/painel/eventos", label: "Eventos", icon: CalendarDays, show: can("manage_events") || can("verify_event_payments") || can("checkin_events") || can("issue_event_invites") },
     { to: "/painel/financeiro", label: "Financeiro", icon: Wallet, show: can("view_finance") },
     {
       to: "/painel/permissoes",
@@ -86,7 +91,10 @@ function PanelLayout() {
     },
     { to: "/painel/escalas", label: "Escalas", icon: CalendarClock, show: (shiftDepts.data?.length ?? 0) > 0 },
     { to: "/painel/notificacoes", label: "Avisos (notificações)", icon: Bell, show: can("send_push") },
-    { to: "/painel/site", label: "Editar site", icon: Settings, show: isFullAccess },
+    { to: "/painel/site", label: "Editar site", icon: Settings, show: can("edit_site") },
+    { to: "/painel/atividades", label: "Registro de atividades", icon: ScrollText, show: isCeo },
+    { to: "/painel/lixeira", label: "Lixeira", icon: Trash2, show: isFullAccess },
+    { to: "/painel/backup", label: "Backup", icon: DatabaseBackup, show: isFullAccess },
   ] as const;
 
   async function signOut() {

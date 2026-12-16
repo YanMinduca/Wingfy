@@ -113,8 +113,10 @@ export function MyTickets({ uid }: { uid: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("event_registrations")
-        .select("*, events(title, slug, starts_at, location), event_lots(name), event_payments(*), event_tickets(*)")
+        .select("*, events(title, slug, starts_at, location), event_lots(name), event_payments(*), event_tickets(*), event_ticket_removals(*)")
         .eq("user_id", uid)
+        // Ingresso de convite só aparece para quem foi vinculado a ele (quem criou o convite não vê o dos outros)
+        .or("is_invite.eq.false,account_linked.eq.true")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
@@ -194,6 +196,16 @@ export function MyTickets({ uid }: { uid: string }) {
                     <CalendarDays className="h-4 w-4" /> {r.events ? fmtDateTime(r.events.starts_at) : ""}
                     {r.events?.location ? ` · ${r.events.location}` : ""}
                   </p>
+                  {r.is_invite && (
+                    <p className="mt-1 text-sm font-medium text-foreground">
+                      Ingresso de {r.attendee_name} <Badge variant="outline" className="ml-1">Convite</Badge>
+                    </p>
+                  )}
+                  {r.is_child && (
+                    <p className="mt-1 text-sm font-medium text-foreground">
+                      Ingresso de {r.attendee_name} <Badge variant="outline" className="ml-1">Filho(a)</Badge>
+                    </p>
+                  )}
                   <p className="mt-1 text-sm text-muted-foreground">
                     {r.event_lots?.name} · {r.quantity} {r.quantity === 1 ? "ingresso" : "ingressos"}
                     {r.total > 0 ? ` · ${moneyBR(r.total)}` : ""}
@@ -201,6 +213,19 @@ export function MyTickets({ uid }: { uid: string }) {
                 </div>
                 <Badge variant={r.status === "confirmed" ? "default" : "secondary"}>{REGISTRATION_STATUS[r.status] ?? r.status}</Badge>
               </div>
+
+              {(r.event_ticket_removals ?? []).length > 0 && (
+                <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+                  <p className="font-medium text-foreground">Ingressos removidos pela igreja</p>
+                  <ul className="mt-1 space-y-1 text-muted-foreground">
+                    {[...(r.event_ticket_removals ?? [])].sort((a, b) => b.removed_at.localeCompare(a.removed_at)).map((x) => (
+                      <li key={x.id}>
+                        {fmtDateTime(x.removed_at)} — {x.tickets_removed} {x.tickets_removed === 1 ? "ingresso" : "ingressos"}: {x.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {r.status === "pending" && (
                 <div className="mt-5 space-y-4">
@@ -240,7 +265,7 @@ export function MyTickets({ uid }: { uid: string }) {
               {r.status === "confirmed" && (
                 <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {tickets.map((t) => (
-                    <TicketCard key={t.id} ticket={t} total={r.quantity} />
+                    <TicketCard key={t.id} ticket={t} total={tickets.length} />
                   ))}
                 </div>
               )}
