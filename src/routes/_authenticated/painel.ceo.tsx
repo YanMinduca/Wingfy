@@ -4,7 +4,7 @@ import { useAccess } from "@/hooks/use-access";
 import { siteMeta } from "@/lib/site-query";
 
 export const Route = createFileRoute("/_authenticated/painel/ceo")({
-  head: () => siteMeta("Painel do CEO — Eccles", "Visão geral das igrejas da plataforma."),
+  head: () => siteMeta("Painel do CEO — Selaiva", "Visão geral das igrejas da plataforma."),
   component: CeoPage,
 });
 
@@ -30,11 +30,11 @@ function CeoPage() {
         </span>
         <div>
           <h1 className="text-2xl font-bold">Painel do CEO</h1>
-          <p className="text-sm text-muted-foreground">Visão geral das igrejas e assinaturas do Eccles.</p>
+          <p className="text-sm text-muted-foreground">Visão geral das igrejas e assinaturas do Selaiva.</p>
         </div>
       </header>
       <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-muted-foreground">
-        Em construção: a lista de igrejas, planos e assinaturas aparece aqui quando o banco do Eccles for conectado.
+        Em construção: a lista de igrejas, planos e assinaturas aparece aqui quando o banco do Selaiva for conectado.
       </div>
     </div>
   );

@@ -104,7 +104,7 @@ describe("backup", () => {
   });
 
   it("nome do arquivo e dias desde o último backup", () => {
-    expect(backupFilename(new Date(2026, 10, 9, 8, 5))).toBe("eccles-backup-2026-11-09-0805.zip");
+    expect(backupFilename(new Date(2026, 10, 9, 8, 5))).toBe("selaiva-backup-2026-11-09-0805.zip");
     expect(daysSince(null)).toBeNull();
     expect(daysSince("2026-11-01T12:00:00Z", new Date("2026-11-10T12:00:00Z"))).toBe(9);
   });

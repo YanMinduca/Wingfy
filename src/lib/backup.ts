@@ -24,7 +24,7 @@ const FILE_CONCURRENCY = 4;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function backupFilename(now = new Date()) {
-  return `eccles-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
+  return `selaiva-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
 }
 
 /** Há quantos dias foi o último backup (null = nunca). */
@@ -35,7 +35,7 @@ export function daysSince(iso: string | null | undefined, now = new Date()) {
 
 export const BACKUP_REMINDER_DAYS = 7;
 
-const README = (createdAt: string, failed: string[]) => `BACKUP DO ECCLES
+const README = (createdAt: string, failed: string[]) => `BACKUP DO SELAIVA
 Gerado em: ${createdAt}
 
 O que tem aqui

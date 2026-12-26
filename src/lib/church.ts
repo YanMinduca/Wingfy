@@ -1,5 +1,5 @@
 export const CHURCH = {
-  name: "Eccles",
+  name: "Selaiva",
   address: "",
   city: "",
   mapsQuery: "",

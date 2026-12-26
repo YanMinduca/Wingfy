@@ -1,4 +1,4 @@
-import { EcclesLogo } from "@/components/brand/EcclesLogo";
+import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -51,7 +51,7 @@ export function ForgotPasswordCard({ email, onEmailChange, onBack }: Props) {
     <div className="flex min-h-screen items-center justify-center bg-primary-soft px-4">
       <div className="w-full max-w-sm rounded-3xl border bg-card p-8 shadow-soft">
         <Link to="/" className="font-display text-xl text-foreground">
-          <EcclesLogo />
+          <SelaivaLogo />
         </Link>
         <h1 className="mt-6 text-2xl text-foreground">Recuperar senha</h1>
 

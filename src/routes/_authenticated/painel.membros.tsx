@@ -31,7 +31,7 @@ import { splitVisitors } from "@/lib/visitors";
 import { SORT_OPTIONS, countByStatus, sortMembers, type SortKey } from "@/lib/member-list";
 
 export const Route = createFileRoute("/_authenticated/painel/membros")({
-  head: () => siteMeta("Membros — Eccles", "Cadastros, aprovação e convites do Eccles."),
+  head: () => siteMeta("Membros — Selaiva", "Cadastros, aprovação e convites do Selaiva."),
   component: MembersPage,
 });
 

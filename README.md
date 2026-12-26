@@ -1,4 +1,4 @@
-# Eccles
+# Selaiva
 
 SaaS de administração de igrejas. Cada igreja cria o próprio espaço e mantém o sistema ativo com uma assinatura mensal ou anual.
 
@@ -8,7 +8,7 @@ Base do projeto: [Aava](https://github.com/YanMinduca/Aava) (TanStack Start + Re
 
 - **Cadastro** em `/cadastro`: responsável, dados da igreja, plano (mensal/anual) e confirmação. Com o Supabase conectado, **cria a conta, a igreja e a assinatura (status `pendente`)** de uma vez; nenhuma cobrança é feita ainda.
 - **Painel do CEO** em `/painel/ceo` (menu "Painel do CEO", só para o papel `ceo`): total de usuários e de igrejas, novos em 7/30 dias, cadastros por dia, assinaturas por status/plano e lista de igrejas com responsável. Os números vêm das funções `platform_stats` e `platform_churches` (migração `0024`).
-- **Login fake** em `/auth`: qualquer e-mail e senha entram (já vem preenchido `demo@eccles.app` / `demo1234`). A sessão fica no `localStorage`.
+- **Login fake** em `/auth`: qualquer e-mail e senha entram (já vem preenchido `demo@selaiva.app` / `demo1234`). A sessão fica no `localStorage`.
 - **Landing page**: removida. A rota `/` redireciona para `/cadastro` até a landing ser criada.
 - **Painel** (`/painel/*`) liberado para teste, com acesso total (CEO) e dados de exemplo: membros, departamentos, eventos, financeiro, oração, permissões. Migrações (`drizzle/`) e funções (`supabase/`) vieram do Aava e ficam como base para o banco real.
 

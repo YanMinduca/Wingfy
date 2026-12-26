@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 /** Endereços que não podem virar o "slug" de uma igreja (rotas do app e nomes de sistema). */
 const RESERVED_SLUGS = new Set([
   "admin", "api", "app", "auth", "cadastro", "convite", "eventos", "login", "painel", "privacidade",
-  "redefinir-senha", "suporte", "www", "eccles", "wingfy", "ceo", "ajuda", "contato", "planos",
+  "redefinir-senha", "suporte", "www", "selaiva", "wingfy", "ceo", "ajuda", "contato", "planos",
 ]);
 
 export function isReservedSlug(slug: string) {

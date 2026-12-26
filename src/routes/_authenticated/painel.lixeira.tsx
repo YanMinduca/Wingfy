@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/painel/lixeira")({
   head: () =>
-    siteMeta("Lixeira — Eccles", "Itens excluídos que ainda podem ser restaurados."),
+    siteMeta("Lixeira — Selaiva", "Itens excluídos que ainda podem ser restaurados."),
   component: TrashPage,
 });
 

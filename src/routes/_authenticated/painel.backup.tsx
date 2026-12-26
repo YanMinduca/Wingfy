@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/painel/backup")({
   head: () =>
-    siteMeta("Backup — Eccles", "Baixe uma cópia de todos os dados da sua igreja."),
+    siteMeta("Backup — Selaiva", "Baixe uma cópia de todos os dados da sua igreja."),
   component: BackupPage,
 });
 

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { isVisitor } from "@/lib/visitors";
 
-const STORAGE_KEY = "eccles:membros:atividade-aberta";
+const STORAGE_KEY = "selaiva:membros:atividade-aberta";
 
 /** Lembra se a pessoa deixou a atividade aberta. Começa fechada, para a página de membros ficar limpa. */
 function readOpen(): boolean {

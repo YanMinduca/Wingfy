@@ -1,4 +1,4 @@
-import { EcclesLogo } from "@/components/brand/EcclesLogo";
+import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/redefinir-senha")({
   head: () => ({
     meta: [
-      { title: "Criar nova senha — Eccles" },
-      { name: "description", content: "Crie uma nova senha para acessar o Eccles." },
+      { title: "Criar nova senha — Selaiva" },
+      { name: "description", content: "Crie uma nova senha para acessar o Selaiva." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -93,7 +93,7 @@ function ResetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-primary-soft px-4">
       <div className="w-full max-w-sm rounded-3xl border bg-card p-8 shadow-soft">
         <Link to="/" className="font-display text-xl text-foreground">
-          <EcclesLogo />
+          <SelaivaLogo />
         </Link>
         <h1 className="mt-6 text-2xl text-foreground">Criar nova senha</h1>
 

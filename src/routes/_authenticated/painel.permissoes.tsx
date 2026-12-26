@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/painel/permissoes")({
-  head: () => siteMeta("Usuários e permissões — Eccles", "Gerencie os cargos e acessos do Eccles."),
+  head: () => siteMeta("Usuários e permissões — Selaiva", "Gerencie os cargos e acessos do Selaiva."),
   component: PermissionsPage,
 });
 

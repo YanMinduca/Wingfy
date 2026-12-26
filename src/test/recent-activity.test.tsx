@@ -49,7 +49,7 @@ describe("Atividade recente recolhível", () => {
     fireEvent.click(screen.getByRole("button", { name: /Atividade recente/ }));
     expect(await screen.findByText("Novo visitante cadastrado: Maria Visitante")).toBeTruthy();
     expect(screen.getByText("Novo membro cadastrado: Pedro Membro")).toBeTruthy();
-    expect(window.localStorage.getItem("eccles:membros:atividade-aberta")).toBe("1");
+    expect(window.localStorage.getItem("selaiva:membros:atividade-aberta")).toBe("1");
 
     first.unmount();
     renderIt();
@@ -57,6 +57,6 @@ describe("Atividade recente recolhível", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Atividade recente/ }));
     expect(screen.queryByText("Novo visitante cadastrado: Maria Visitante")).toBeNull();
-    expect(window.localStorage.getItem("eccles:membros:atividade-aberta")).toBe("0");
+    expect(window.localStorage.getItem("selaiva:membros:atividade-aberta")).toBe("0");
   });
 });

@@ -10,7 +10,7 @@ export const Route = createFileRoute("/privacidade")({
   loader: ({ context }) => context.queryClient.ensureQueryData(siteQuery),
   head: ({ loaderData: c }) =>
     siteMeta(
-      `Política de Privacidade — ${c?.name ?? "Eccles"}`,
+      `Política de Privacidade — ${c?.name ?? "Selaiva"}`,
       "Como tratamos seus dados pessoais: o que coletamos, para quê, por quanto tempo e como exercer seus direitos.",
     ),
   errorComponent: PageError,

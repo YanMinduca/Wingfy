@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { Tables } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/painel/departamentos")({
-  head: () => siteMeta("Departamentos — Eccles", "Departamentos, voluntários, líderes e cargos do Eccles."),
+  head: () => siteMeta("Departamentos — Selaiva", "Departamentos, voluntários, líderes e cargos do Selaiva."),
   component: DepartmentsPage,
 });
 

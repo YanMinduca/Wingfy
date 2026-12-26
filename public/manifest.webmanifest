@@ -1,8 +1,8 @@
 {
   "id": "/painel",
-  "name": "Eccles",
-  "short_name": "Eccles",
-  "description": "Eccles — plataforma de administração para igrejas.",
+  "name": "Selaiva",
+  "short_name": "Selaiva",
+  "description": "Selaiva — plataforma de administração para igrejas.",
   "start_url": "/painel",
   "scope": "/",
   "display": "standalone",

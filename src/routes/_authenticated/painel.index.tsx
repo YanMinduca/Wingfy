@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/painel/")({
     }
   },
   head: () =>
-    siteMeta("Visão geral — Eccles", "Área de membros e gestão do Eccles."),
+    siteMeta("Visão geral — Selaiva", "Área de membros e gestão do Selaiva."),
   component: Overview,
 });
 

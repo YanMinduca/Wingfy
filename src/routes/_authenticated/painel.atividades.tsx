@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_authenticated/painel/atividades")({
   head: () =>
     siteMeta(
-      "Registro de atividades — Eccles",
+      "Registro de atividades — Selaiva",
       "Quem fez o quê no painel da sua igreja.",
     ),
   component: ActivityLogPage,

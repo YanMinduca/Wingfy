@@ -7,7 +7,7 @@
  * para pegar a versão nova.
  */
 
-const KEY = "eccles:stale-chunk-reload";
+const KEY = "selaiva:stale-chunk-reload";
 /** Se já recarregamos há menos que isso e o erro voltou, não recarrega de novo (evita laço infinito). */
 const COOLDOWN_MS = 60_000;
 
