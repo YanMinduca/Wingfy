@@ -1,19 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { SiteLayout, PageHeader } from "@/components/site/SiteLayout";
+import { PublicPage } from "@/components/public/PublicPage";
 import { PageError } from "@/components/site/PageError";
 import { siteQuery, siteMeta, useSiteContent } from "@/lib/site-query";
 import { safeLink } from "@/lib/site-content";
 import { PRIVACY_UPDATED_LABEL } from "@/lib/privacy";
 
 export const Route = createFileRoute("/privacidade")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(siteQuery),
+  loader: ({ context }) =>
+    // Sem banco, guarda o texto padrão para a página não ficar em branco.
+    context.queryClient.ensureQueryData(siteQuery).catch(() => context.queryClient.setQueryData(siteQuery.queryKey, FALLBACK as never)),
   head: ({ loaderData: c }) =>
     siteMeta(
       `Política de Privacidade — ${c?.name ?? "Selaiva"}`,
       "Como tratamos seus dados pessoais: o que coletamos, para quê, por quanto tempo e como exercer seus direitos.",
     ),
-  errorComponent: PageError,
+  // Sem banco (ou se ele falhar), a política continua abrindo com o nome padrão.
+  errorComponent: () => <PolicyText c={FALLBACK} />,
   notFoundComponent: PageError,
   component: PrivacyPolicy,
 });
@@ -37,23 +40,23 @@ function Bullets({ items }: { items: ReactNode[] }) {
   );
 }
 
+const FALLBACK = { name: "Selaiva", address: "", city: "", email: "", phone: "", whatsappUrl: "" };
+
 function PrivacyPolicy() {
-  const c = useSiteContent();
+  return <PolicyText c={useSiteContent()} />;
+}
+
+function PolicyText({ c }: { c: typeof FALLBACK }) {
   const whatsapp = safeLink(c.whatsappUrl) ? c.whatsappUrl : "";
 
   return (
-    <SiteLayout>
-      <PageHeader
-        eyebrow="Privacidade"
-        title="Política de Privacidade"
-        text="Explicamos, em linguagem simples, como cuidamos dos seus dados pessoais."
-      />
+    <PublicPage title="Política de Privacidade">
       <article className="mx-auto max-w-3xl space-y-10 px-5 py-16 lg:px-10">
         <p className="text-sm text-muted-foreground">Última atualização: {PRIVACY_UPDATED_LABEL}</p>
 
         <Section title="Quem é responsável pelos seus dados">
           <p>
-            A <strong className="text-foreground">{c.name}</strong> ({c.address}, {c.city}) é a
+            A <strong className="text-foreground">{c.name}</strong> {c.address ? `(${c.address}, ${c.city}) ` : ""}é a
             responsável pelos dados pessoais tratados neste site e na área de membros. Seguimos a
             Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
           </p>
@@ -223,12 +226,12 @@ function PrivacyPolicy() {
                 <a className="text-primary underline" href="/contato">
                   Contato
                 </a>
-                , ou pessoalmente em {c.address}, {c.city}.
+                {c.address ? `, ou pessoalmente em ${c.address}, ${c.city}` : ""}.
               </span>,
             ]}
           />
         </Section>
       </article>
-    </SiteLayout>
+    </PublicPage>
   );
 }
