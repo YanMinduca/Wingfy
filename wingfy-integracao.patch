@@ -1,0 +1,517 @@
+diff --git a/src/components/ceo/CeoPanel.tsx b/src/components/ceo/CeoPanel.tsx
+index 6386e93..e462e01 100644
+--- a/src/components/ceo/CeoPanel.tsx
++++ b/src/components/ceo/CeoPanel.tsx
+@@ -2,33 +2,27 @@ import { useEffect, useState, type ReactNode } from "react";
+ import { useRouterState } from "@tanstack/react-router";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+-import { CHURCHES, GROWTH, TICKETS, basePrice, type Church } from "@/lib/ceo-demo";
++import { GROWTH, basePrice, type Church } from "@/lib/ceo-demo";
++import { churches, load, month, notice, save, tickets, type Entry, type State } from "@/lib/platform-demo";
+ import { brl } from "@/lib/church";
+ import { downloadXls } from "@/lib/export";
+ import { getPlan } from "@/lib/plans";
+ 
+-type Entry = { kind: "receita" | "despesa"; text: string; value: number; date: string };
+-type State = {
+-  adjust: Record<number, { value: number; reason: string }>;
+-  off: Record<number, boolean>; notes: Record<number, string>;
+-  tickets: Record<number, string>; entries: Entry[]; log: string[];
+-};
+-const EMPTY: State = { adjust: {}, off: {}, notes: {}, tickets: {}, entries: [], log: [] };
+-const KEY = "selaiva:ceo-demo";
+-
+ function useCeoState() {
+-  const [s, set] = useState<State>(() => {
+-    try { return { ...EMPTY, ...JSON.parse(window.localStorage.getItem(KEY) ?? "{}") }; } catch { return EMPTY; }
+-  });
+-  useEffect(() => { try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ } }, [s]);
+-  const update = (patch: Partial<State>, action: string) =>
+-    set((o) => ({ ...o, ...patch, log: [`${new Date().toLocaleString("pt-BR")} · ${action}`, ...o.log].slice(0, 30) }));
++  const [s, set] = useState<State>(load);
++  useEffect(() => save(s), [s]);
++  const update = (patch: Partial<State>, action: string, church?: number, message?: string) =>
++    set((o) => ({
++      ...o, ...patch,
++      log: [`${new Date().toLocaleString("pt-BR")} · ${action}`, ...o.log].slice(0, 30),
++      notices: church === undefined ? o.notices : [notice(church, message ?? action), ...o.notices],
++    }));
+   return { s, set, update };
+ }
+ type Ctx = ReturnType<typeof useCeoState>;
+ 
+ const wa = (phone: string, text: string) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+-const price = (c: Church, s: State) => Math.max(0, basePrice(c) + (s.adjust[c.id]?.value ?? 0));
++const price = (c: Church, s: State) => s.comp[c.id] ? 0 : Math.max(0, basePrice(c) + (s.adjust[c.id]?.value ?? 0));
+ const isActive = (c: Church, s: State) => c.active && !s.off[c.id];
+ const due = (c: Church) => (c.plan === "gratuito" ? "Sem vencimento" : c.expiresIn < 0 ? `Vencida há ${-c.expiresIn} dias` : `Vence em ${c.expiresIn} dias`);
+ const total = (list: Church[], s: State) => list.reduce((t, c) => t + price(c, s), 0);
+@@ -48,18 +42,34 @@ const WhatsApp = ({ c, text, label = "Chamar no WhatsApp" }: { c: Church; text:
+   <Button asChild size="sm" variant="outline"><a href={wa(c.phone, text)} target="_blank" rel="noreferrer">{label}</a></Button>
+ );
+ 
+-function Overview({ s }: Ctx) {
+-  const active = CHURCHES.filter((c) => isActive(c, s));
++function Overview({ s, update }: Ctx) {
++  const active = churches(s).filter((c) => isActive(c, s));
+   const paying = active.filter((c) => c.plan !== "gratuito" && !c.lateDays);
+   const mrr = paying.reduce((t, c) => t + (c.billing === "anual" ? price(c, s) / 12 : price(c, s)), 0);
+   const soon = active.filter((c) => c.plan !== "gratuito" && c.expiresIn >= 0 && c.expiresIn <= 7);
++  const pending = churches(s).filter((c) => s.comp[c.id] && s.comp[c.id] !== month());
++  const [news, setNews] = useState("");
+   return (
+     <>
+-      <Stats items={[["Igrejas ativas", active.length], ["Desativadas", CHURCHES.length - active.length], ["Devendo", CHURCHES.filter((c) => c.lateDays).length], ["Chamados abertos", TICKETS.filter((t) => !["Resolvido", "Não será feito"].includes(s.tickets[t.id] ?? "")).length],
++      {pending.map((c) => (
++        <Card key={c.id}>
++          <p className="font-semibold">Continuar liberando {c.name} sem pagamento neste mês?</p>
++          <div className="flex gap-2">
++            <Button size="sm" onClick={() => update({ comp: { ...s.comp, [c.id]: month() } }, `Manteve a liberação de ${c.name}`, c.id, "Liberação sem pagamento renovada neste mês.")}>Sim</Button>
++            <Button size="sm" variant="outline" onClick={() => { const comp = { ...s.comp }; delete comp[c.id]; update({ comp }, `Encerrou a liberação de ${c.name}`, c.id, "A liberação sem pagamento foi encerrada."); }}>Não</Button>
++          </div>
++        </Card>
++      ))}
++      <Card>
++        <h2 className="text-lg">Publicar atualização para todas as igrejas</h2>
++        <Input placeholder="O que mudou no site?" value={news} onChange={(e) => setNews(e.target.value)} />
++        <Button size="sm" onClick={() => { if (news.trim()) { update({}, `Publicou: ${news}`, 0, `Atualização do site: ${news}`); setNews(""); } }}>Publicar</Button>
++      </Card>
++      <Stats items={[["Igrejas ativas", active.length], ["Desativadas", churches(s).length - active.length], ["Devendo", churches(s).filter((c) => c.lateDays).length], ["Chamados abertos", tickets(s).filter((t) => !["Resolvido", "Não será feito"].includes(s.tickets[t.id] ?? "")).length],
+         ["Receita mensal recorrente", brl(mrr)], ["Ticket médio", brl(paying.length ? mrr / paying.length : 0)], ["Cancelamentos no mês", GROWTH.at(-1)![2]], ["Vencem em 7 dias", soon.length]]} />
+       <Card>
+         <h2 className="text-lg">Precisa da sua atenção</h2>
+-        {[...CHURCHES.filter((c) => c.lateDays), ...soon].map((c) => <p key={c.id}>{c.name}: {due(c)}</p>)}
++        {[...churches(s).filter((c) => c.lateDays), ...soon].map((c) => <p key={c.id}>{c.name}: {due(c)}</p>)}
+       </Card>
+       <Card>
+         <h2 className="text-lg">Histórico das suas ações</h2>
+@@ -73,7 +83,7 @@ function Churches({ s, update, set }: Ctx) {
+   const [q, setQ] = useState("");
+   const [filter, setFilter] = useState("todas");
+   const [open, setOpen] = useState<number | null>(null);
+-  const list = CHURCHES.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) && (filter === "todas" || (filter === "devedoras" ? c.lateDays > 0 : isActive(c, s) === (filter === "ativas"))));
++  const list = churches(s).filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) && (filter === "todas" || (filter === "devedoras" ? c.lateDays > 0 : isActive(c, s) === (filter === "ativas"))));
+   return (
+     <>
+       <Input placeholder="Buscar igreja" value={q} onChange={(e) => setQ(e.target.value)} />
+@@ -90,7 +100,7 @@ function Churches({ s, update, set }: Ctx) {
+             <>
+               <Fields items={[["Endereço", c.address], ["Responsável", c.owner], ["Pastor", c.pastor], ["Plano", getPlan(c.plan)!.name]]} />
+               <p className="font-semibold">Painel da igreja (somente leitura, amostra)</p>
+-              <p>Membros: {c.members.join(", ")}</p>
++              <Manage c={c} s={s} update={update} set={set} />
+               <Input placeholder="Anotação interna" value={s.notes[c.id] ?? ""} onChange={(e) => set({ ...s, notes: { ...s.notes, [c.id]: e.target.value } })} />
+               <div className="flex flex-wrap gap-2">
+                 <WhatsApp c={c} text={`Olá, ${c.owner}! Sobre a ${c.name}:`} />
+@@ -104,12 +114,51 @@ function Churches({ s, update, set }: Ctx) {
+   );
+ }
+ 
++function Manage({ c, s, update }: Ctx & { c: Church }) {
++  const [form, setForm] = useState({ address: c.address, owner: c.owner, pastor: c.pastor });
++  const [member, setMember] = useState("");
++  const change = (patch: Partial<Church>, what: string) =>
++    update({ edits: { ...s.edits, [c.id]: { ...s.edits[c.id], ...patch } } }, `${c.name}: ${what}`, c.id, `A equipe de suporte ${what}.`);
++  const importFile = async (file?: File) => {
++    if (!file) return;
++    const XLSX = await import("xlsx");
++    const book = XLSX.read(await file.arrayBuffer());
++    const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]!]!, { header: 1 });
++    const names = rows.slice(1).map((r) => String(r[0] ?? "").trim()).filter(Boolean);
++    const room = (getPlan(c.plan)!.limits.people ?? Infinity) - c.members.length;
++    if (names.length > room) return alert(`O plano só tem ${Math.max(0, room)} vagas e o arquivo traz ${names.length} nomes. Nada foi importado.`);
++    if (names.length) change({ members: [...c.members, ...names] }, `importou ${names.length} membros`);
++  };
++  const free = () => confirm(`Liberar ${c.name} sem pagamento neste mês?`) &&
++    update({ comp: { ...s.comp, [c.id]: month() }, off: { ...s.off, [c.id]: false }, edits: { ...s.edits, [c.id]: { ...s.edits[c.id], active: true } } }, `Liberou ${c.name} sem pagamento`, c.id, "A equipe de suporte liberou o acesso sem pagamento neste mês.");
++  return (
++    <>
++      {(["address", "owner", "pastor"] as const).map((k) => (
++        <Input key={k} aria-label={k} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
++      ))}
++      <Button size="sm" onClick={() => change(form, "alterou os dados da igreja (endereço, responsável ou pastor)")}>Salvar dados</Button>
++      <p className="font-semibold">Membros ({c.members.length})</p>
++      {c.members.map((m, i) => (
++        <p key={i} className="flex justify-between gap-2">{m}
++          <button type="button" className="text-destructive" onClick={() => confirm(`Remover ${m}?`) && change({ members: c.members.filter((_, j) => j !== i) }, `removeu o membro ${m}`)}>remover</button>
++        </p>
++      ))}
++      <div className="flex flex-wrap gap-2">
++        <Input className="w-48" placeholder="Novo membro" value={member} onChange={(e) => setMember(e.target.value)} />
++        <Button size="sm" variant="outline" onClick={() => { if (member.trim() && c.members.length < (getPlan(c.plan)!.limits.people ?? Infinity)) { change({ members: [...c.members, member.trim()] }, `adicionou o membro ${member.trim()}`); setMember(""); } }}>Adicionar</Button>
++      </div>
++      <label className="block">Importar CSV ou Excel (nomes na 1ª coluna, com cabeçalho): <input type="file" accept=".csv,.xlsx,.xls" onChange={(e) => void importFile(e.target.files?.[0])} /></label>
++      <Button size="sm" variant="outline" onClick={free}>Ativar sem pagamento</Button>
++    </>
++  );
++}
++
+ function Finance({ s, update }: Ctx) {
+   const [f, setF] = useState<{ kind: Entry["kind"]; text: string; value: string }>({ kind: "despesa", text: "", value: "" });
+   const sum = (k: Entry["kind"]) => s.entries.filter((e) => e.kind === k).reduce((t, e) => t + e.value, 0);
+-  const received = total(CHURCHES.filter((c) => c.paid), s);
+-  const late = CHURCHES.filter((c) => c.lateDays);
+-  const forecast = total(CHURCHES.filter((c) => isActive(c, s) && !c.paid && !c.lateDays && c.expiresIn <= 30), s);
++  const received = total(churches(s).filter((c) => c.paid), s);
++  const late = churches(s).filter((c) => c.lateDays);
++  const forecast = total(churches(s).filter((c) => isActive(c, s) && !c.paid && !c.lateDays && c.expiresIn <= 30), s);
+   const max = Math.max(...GROWTH.flatMap((g) => [g[1], g[2]]));
+   const add = () => {
+     const value = Number(f.value.replace(",", "."));
+@@ -117,7 +166,7 @@ function Finance({ s, update }: Ctx) {
+     update({ entries: [{ ...f, value, date: new Date().toLocaleDateString("pt-BR") }, ...s.entries] }, `Lançou ${f.kind}: ${f.text}`);
+     setF({ ...f, text: "", value: "" });
+   };
+-  const report = () => downloadXls("financeiro", [["Data", "Tipo", "Descrição", "Valor"], ...s.entries.map((e) => [e.date, e.kind, e.text, e.value]), ...CHURCHES.map((c) => ["", c.lateDays ? "atrasada" : c.paid ? "paga" : "a vencer", c.name, price(c, s)])], "Financeiro");
++  const report = () => downloadXls("financeiro", [["Data", "Tipo", "Descrição", "Valor"], ...s.entries.map((e) => [e.date, e.kind, e.text, e.value]), ...churches(s).map((c) => ["", c.lateDays ? "atrasada" : c.paid ? "paga" : "a vencer", c.name, price(c, s)])], "Financeiro");
+   return (
+     <>
+       <Stats items={[["Recebido (assinaturas)", brl(received)], ["Previsto em 30 dias", brl(forecast)], ["Em atraso", brl(total(late, s))], ["Saldo do mês", brl(received + sum("receita") - sum("despesa"))]]} />
+@@ -158,7 +207,7 @@ function Subscription({ c, s, update }: Ctx & { c: Church }) {
+   const save = () => {
+     const v = Number(value.replace(",", "."));
+     if (!Number.isFinite(v) || !reason.trim()) return;
+-    update({ adjust: { ...s.adjust, [c.id]: { value: v, reason } } }, `Ajustou ${c.name} em ${brl(v)}: ${reason}`);
++    update({ adjust: { ...s.adjust, [c.id]: { value: v, reason } } }, `Ajustou ${c.name} em ${brl(v)}: ${reason}`, c.id, `A equipe de suporte alterou o preço em ${brl(v)}. Motivo: ${reason}`);
+   };
+   return (
+     <Card>
+@@ -180,8 +229,8 @@ function Support({ s, update }: Ctx) {
+   const actions = [["Resolvido", "o problema foi resolvido."], ["Precisa de mais tempo", "vamos precisar de mais tempo para resolver."], ["Não será feito", "infelizmente não conseguiremos atender a este pedido."]] as const;
+   return (
+     <>
+-      {TICKETS.map((t) => {
+-        const c = CHURCHES.find((x) => x.id === t.church)!;
++      {tickets(s).map((t) => {
++        const c = churches(s).find((x) => x.id === t.church)!;
+         return (
+           <Card key={t.id}>
+             <p className="font-semibold">#{t.id} · {t.subject}</p>
+@@ -192,7 +241,7 @@ function Support({ s, update }: Ctx) {
+               {actions.map(([status, msg]) => (
+                 <Button key={status} size="sm" variant="outline" onClick={() => {
+                   window.open(wa(c.phone, `Olá, ${c.owner}! Sobre o chamado #${t.id} (${t.subject}): ${msg}`), "_blank", "noopener");
+-                  update({ tickets: { ...s.tickets, [t.id]: status } }, `Chamado #${t.id}: ${status}`);
++                  update({ tickets: { ...s.tickets, [t.id]: status } }, `Chamado #${t.id}: ${status}`, c.id);
+                 }}>{status} e avisar</Button>
+               ))}
+             </div>
+@@ -203,11 +252,11 @@ function Support({ s, update }: Ctx) {
+   );
+ }
+ 
+-function Users() {
++function Users({ s }: Ctx) {
+   const [shown, setShown] = useState<number | null>(null);
+   return (
+     <>
+-      {CHURCHES.map((c) => (
++      {churches(s).map((c) => (
+         <Card key={c.id}>
+           <p className="font-semibold">{c.owner}</p>
+           <Fields items={[["Igreja", c.name], ["Telefone", c.phone], ["E-mail", c.email], ["CPF", shown === c.id ? c.cpf : "•••.•••.•••-••"]]} />
+@@ -230,9 +279,9 @@ export function CeoPanel() {
+       {section === "geral" && <Overview {...ctx} />}
+       {section === "igrejas" && <Churches {...ctx} />}
+       {section === "financeiro" && <Finance {...ctx} />}
+-      {section === "assinaturas" && [...CHURCHES].sort((a, b) => a.expiresIn - b.expiresIn).map((c) => <Subscription key={c.id} c={c} {...ctx} />)}
++      {section === "assinaturas" && [...churches(ctx.s)].sort((a, b) => a.expiresIn - b.expiresIn).map((c) => <Subscription key={c.id} c={c} {...ctx} />)}
+       {section === "suporte" && <Support {...ctx} />}
+-      {section === "usuarios" && <Users />}
++      {section === "usuarios" && <Users {...ctx} />}
+     </div>
+   );
+ }
+diff --git a/src/components/signup/SignupWizard.tsx b/src/components/signup/SignupWizard.tsx
+index 4004d92..076447e 100644
+--- a/src/components/signup/SignupWizard.tsx
++++ b/src/components/signup/SignupWizard.tsx
+@@ -13,6 +13,7 @@ import { isChurchSlugAvailable } from "@/lib/platform";
+ import { PLANS, getPlan, priceOf, yearlyPerMonth, yearlySavings, type Billing } from "@/lib/plans";
+ import { DemoCheckout } from "@/components/demo/DemoCheckout";
+ import { saveDemoPlan } from "@/lib/demo";
++import { isValidCpf, load, save } from "@/lib/platform-demo";
+ import { useNavigate } from "@tanstack/react-router";
+ import {
+   DENOMINATIONS,
+@@ -84,6 +85,7 @@ export function SignupWizard() {
+   );
+   const [paid, setPaid] = useState(false);
+   const navigate = useNavigate();
++  const [extra, setExtra] = useState({ address: "", responsible: "", pastor: "", cpf: "" });
+   const [billing, setBilling] = useState<Billing>("mensal");
+   const [accepted, setAccepted] = useState(false);
+   const [ownerErrors, setOwnerErrors] = useState<FieldErrors<OwnerData>>({});
+@@ -144,6 +146,10 @@ export function SignupWizard() {
+       setTermsError(true);
+       return;
+     }
++    if (!hasBackend && (!extra.address.trim() || !extra.responsible.trim() || !extra.pastor.trim() || !isValidCpf(extra.cpf))) {
++      setSubmitError("Preencha endereço, responsável, pastor e um CPF válido.");
++      return;
++    }
+     setSubmitError(null);
+     setSubmitting(true);
+ 
+@@ -183,6 +189,14 @@ export function SignupWizard() {
+   async function enterDemo() {
+     const email = owner.email.trim().toLowerCase();
+     saveDemoPlan(email, plan.id);
++    const s = load();
++    const id = 100 + s.signups.length;
++    save({ ...s, signups: [...s.signups, {
++      id, name: church.churchName, owner: extra.responsible, pastor: extra.pastor, cpf: extra.cpf, email,
++      phone: `55${owner.phone.replace(/\D/g, "")}`, address: `${extra.address} · ${church.city}/${church.state}`,
++      plan: plan.id, billing, method: plan.monthly ? "Simulado" : "Sem cobrança", active: true,
++      expiresIn: billing === "anual" ? 365 : 30, lateDays: 0, paid: plan.monthly > 0, members: [extra.responsible],
++    }] });
+     await supabase.auth.signInWithPassword({ email, password: owner.password });
+     await navigate({ to: "/painel" });
+   }
+@@ -482,6 +496,16 @@ export function SignupWizard() {
+               </div>
+             </dl>
+ 
++            {!hasBackend && (
++              <div className="grid gap-3 sm:grid-cols-2">
++                {([["address", "Endereço da igreja"], ["responsible", "Quem é o responsável"], ["pastor", "Quem é o pastor"], ["cpf", "CPF do responsável"]] as const).map(([k, label]) => (
++                  <div key={k} className="space-y-1">
++                    <Label htmlFor={k}>{label}</Label>
++                    <Input id={k} value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} />
++                  </div>
++                ))}
++              </div>
++            )}
+             <div className="space-y-1.5">
+               <div className="flex items-start gap-3">
+                 <Checkbox id="terms" checked={accepted} onCheckedChange={(v) => { setAccepted(v === true); setTermsError(false); }} />
+diff --git a/src/lib/platform-demo.ts b/src/lib/platform-demo.ts
+new file mode 100644
+index 0000000..af94dc5
+--- /dev/null
++++ b/src/lib/platform-demo.ts
+@@ -0,0 +1,46 @@
++/** Base de DEMONSTRAÇÃO compartilhada entre o painel do CEO e o das igrejas (só neste navegador). */
++import { CHURCHES, TICKETS, type Church } from "@/lib/ceo-demo";
++
++export type Entry = { kind: "receita" | "despesa"; text: string; value: number; date: string };
++export type Ticket = { id: number; church: number; subject: string; detail: string; priority: string };
++export type State = {
++  adjust: Record<number, { value: number; reason: string }>;
++  off: Record<number, boolean>; notes: Record<number, string>;
++  tickets: Record<number, string>; entries: Entry[]; log: string[];
++  signups: Church[]; newTickets: Ticket[];
++  edits: Record<number, Partial<Church>>;
++  /** Liberação sem pagamento: mês (AAAA-MM) da última confirmação. */
++  comp: Record<number, string>;
++  notices: { church: number; text: string; date: string }[];
++};
++const EMPTY: State = { adjust: {}, off: {}, notes: {}, tickets: {}, entries: [], log: [], signups: [], newTickets: [], edits: {}, comp: {}, notices: [] };
++const KEY = "selaiva:ceo-demo";
++
++export function load(): State {
++  try { return { ...EMPTY, ...JSON.parse(window.localStorage.getItem(KEY) ?? "{}") }; } catch { return EMPTY; }
++}
++export function save(s: State) {
++  try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ }
++}
++export const month = () => new Date().toISOString().slice(0, 7);
++export const notice = (church: number, text: string) => ({ church, text, date: new Date().toLocaleString("pt-BR") });
++
++export const churches = (s: State): Church[] =>
++  [...CHURCHES, ...s.signups].map((c) => ({ ...c, ...s.edits[c.id], lateDays: s.comp[c.id] ? 0 : c.lateDays }));
++export const tickets = (s: State): Ticket[] => [...s.newTickets, ...TICKETS];
++
++/** Igreja ligada a um login de demonstração. */
++export function churchOf(email: string | null | undefined, s: State) {
++  const byPlan: Record<string, number> = { gratuito: 6, essencial: 4, profissional: 1, premium: 3 };
++  const list = churches(s);
++  return [...list].reverse().find((c) => c.email === email) ?? list.find((c) => c.id === (byPlan[email?.split("@")[0] ?? ""] ?? 2))!;
++}
++
++export function isValidCpf(value: string) {
++  const d = value.replace(/\D/g, "");
++  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
++  return [9, 10].every((n) => {
++    const sum = [...d.slice(0, n)].reduce((t, x, i) => t + Number(x) * (n + 1 - i), 0);
++    return ((sum * 10) % 11) % 10 === Number(d[n]);
++  });
++}
+diff --git a/src/routeTree.gen.ts b/src/routeTree.gen.ts
+index c4a6212..6144cf9 100644
+--- a/src/routeTree.gen.ts
++++ b/src/routeTree.gen.ts
+@@ -35,6 +35,7 @@ import { Route as AuthenticatedPainelOracaoRouteImport } from './routes/_authent
+ import { Route as AuthenticatedPainelPermissoesRouteImport } from './routes/_authenticated/painel.permissoes'
+ import { Route as AuthenticatedPainelRelatorioRouteImport } from './routes/_authenticated/painel.relatorio'
+ import { Route as AuthenticatedPainelSiteRouteImport } from './routes/_authenticated/painel.site'
++import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
+ import { Route as AuthenticatedPainelVisitantesRouteImport } from './routes/_authenticated/painel.visitantes'
+ import { Route as AuthenticatedPainelDepartamentoIdRouteImport } from './routes/_authenticated/painel.departamento.$id'
+ import { Route as AuthenticatedPainelEventoIdRouteImport } from './routes/_authenticated/painel.evento.$id'
+@@ -183,6 +184,12 @@ const AuthenticatedPainelSiteRoute = AuthenticatedPainelSiteRouteImport.update({
+   path: '/site',
+   getParentRoute: () => AuthenticatedPainelRoute,
+ } as any)
++const AuthenticatedPainelSuporteRoute =
++  AuthenticatedPainelSuporteRouteImport.update({
++    id: '/suporte',
++    path: '/suporte',
++    getParentRoute: () => AuthenticatedPainelRoute,
++  } as any)
+ const AuthenticatedPainelVisitantesRoute =
+   AuthenticatedPainelVisitantesRouteImport.update({
+     id: '/visitantes',
+@@ -233,6 +240,7 @@ export interface FileRoutesByFullPath {
+   '/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
+   '/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
+   '/painel/site': typeof AuthenticatedPainelSiteRoute
++  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+   '/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
+   '/painel/': typeof AuthenticatedPainelIndexRoute
+   '/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
+@@ -263,6 +271,7 @@ export interface FileRoutesByTo {
+   '/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
+   '/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
+   '/painel/site': typeof AuthenticatedPainelSiteRoute
++  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+   '/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
+   '/painel': typeof AuthenticatedPainelIndexRoute
+   '/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
+@@ -296,6 +305,7 @@ export interface FileRoutesById {
+   '/_authenticated/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
+   '/_authenticated/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
+   '/_authenticated/painel/site': typeof AuthenticatedPainelSiteRoute
++  '/_authenticated/painel/suporte': typeof AuthenticatedPainelSuporteRoute
+   '/_authenticated/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
+   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
+   '/_authenticated/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
+@@ -329,6 +339,7 @@ export interface FileRouteTypes {
+     | '/painel/permissoes'
+     | '/painel/relatorio'
+     | '/painel/site'
++    | '/painel/suporte'
+     | '/painel/visitantes'
+     | '/painel/'
+     | '/painel/departamento/$id'
+@@ -359,6 +370,7 @@ export interface FileRouteTypes {
+     | '/painel/permissoes'
+     | '/painel/relatorio'
+     | '/painel/site'
++    | '/painel/suporte'
+     | '/painel/visitantes'
+     | '/painel'
+     | '/painel/departamento/$id'
+@@ -391,6 +403,7 @@ export interface FileRouteTypes {
+     | '/_authenticated/painel/permissoes'
+     | '/_authenticated/painel/relatorio'
+     | '/_authenticated/painel/site'
++    | '/_authenticated/painel/suporte'
+     | '/_authenticated/painel/visitantes'
+     | '/_authenticated/painel/'
+     | '/_authenticated/painel/departamento/$id'
+@@ -594,6 +607,13 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof AuthenticatedPainelSiteRouteImport
+       parentRoute: typeof AuthenticatedPainelRoute
+     }
++    '/_authenticated/painel/suporte': {
++      id: '/_authenticated/painel/suporte'
++      path: '/suporte'
++      fullPath: '/painel/suporte'
++      preLoaderRoute: typeof AuthenticatedPainelSuporteRouteImport
++      parentRoute: typeof AuthenticatedPainelRoute
++    }
+     '/_authenticated/painel/visitantes': {
+       id: '/_authenticated/painel/visitantes'
+       path: '/visitantes'
+@@ -641,6 +661,7 @@ interface AuthenticatedPainelRouteChildren {
+   AuthenticatedPainelPermissoesRoute: typeof AuthenticatedPainelPermissoesRoute
+   AuthenticatedPainelRelatorioRoute: typeof AuthenticatedPainelRelatorioRoute
+   AuthenticatedPainelSiteRoute: typeof AuthenticatedPainelSiteRoute
++  AuthenticatedPainelSuporteRoute: typeof AuthenticatedPainelSuporteRoute
+   AuthenticatedPainelVisitantesRoute: typeof AuthenticatedPainelVisitantesRoute
+   AuthenticatedPainelIndexRoute: typeof AuthenticatedPainelIndexRoute
+   AuthenticatedPainelDepartamentoIdRoute: typeof AuthenticatedPainelDepartamentoIdRoute
+@@ -664,6 +685,7 @@ const AuthenticatedPainelRouteChildren: AuthenticatedPainelRouteChildren = {
+   AuthenticatedPainelPermissoesRoute: AuthenticatedPainelPermissoesRoute,
+   AuthenticatedPainelRelatorioRoute: AuthenticatedPainelRelatorioRoute,
+   AuthenticatedPainelSiteRoute: AuthenticatedPainelSiteRoute,
++  AuthenticatedPainelSuporteRoute: AuthenticatedPainelSuporteRoute,
+   AuthenticatedPainelVisitantesRoute: AuthenticatedPainelVisitantesRoute,
+   AuthenticatedPainelIndexRoute: AuthenticatedPainelIndexRoute,
+   AuthenticatedPainelDepartamentoIdRoute:
+diff --git a/src/routes/_authenticated/painel.suporte.tsx b/src/routes/_authenticated/painel.suporte.tsx
+new file mode 100644
+index 0000000..5c4cf34
+--- /dev/null
++++ b/src/routes/_authenticated/painel.suporte.tsx
+@@ -0,0 +1,56 @@
++import { useState } from "react";
++import { createFileRoute } from "@tanstack/react-router";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { Textarea } from "@/components/ui/textarea";
++import { useAccess } from "@/hooks/use-access";
++import { hasBackend } from "@/lib/backend";
++import { basePrice } from "@/lib/ceo-demo";
++import { brl } from "@/lib/church";
++import { churchOf, load, save, tickets } from "@/lib/platform-demo";
++
++export const Route = createFileRoute("/_authenticated/painel/suporte")({ component: SupportPage });
++
++function SupportPage() {
++  const { email } = useAccess();
++  const [s, setS] = useState(load);
++  const [subject, setSubject] = useState("");
++  const [detail, setDetail] = useState("");
++  if (hasBackend) return <p className="text-muted-foreground">O suporte pelo painel ainda não está ligado ao banco.</p>;
++
++  const church = churchOf(email, s);
++  const adj = s.adjust[church.id];
++  const notices = s.notices.filter((n) => n.church === church.id || n.church === 0);
++  const send = () => {
++    if (!subject.trim() || !detail.trim()) return;
++    const current = load();
++    const next = { ...current, newTickets: [{ id: 200 + current.newTickets.length, church: church.id, subject, detail, priority: "Média" }, ...current.newTickets] };
++    save(next); setS(next); setSubject(""); setDetail("");
++  };
++  const box = "space-y-2 rounded-2xl border bg-card p-4 text-sm";
++  return (
++    <div className="space-y-4">
++      <h1 className="text-3xl">Suporte e avisos</h1>
++      <div className={box}>
++        <h2 className="text-lg">Sua assinatura · {church.name}</h2>
++        <p>{s.comp[church.id] ? "Liberada sem pagamento pela equipe." : `Valor: ${brl(Math.max(0, basePrice(church) + (adj?.value ?? 0)))} (${church.billing})`}</p>
++        {adj && <p>Alteração de preço: {brl(adj.value)}. Motivo: {adj.reason}</p>}
++      </div>
++      <div className={box}>
++        <h2 className="text-lg">Alterações e novidades</h2>
++        {notices.length ? notices.map((n, i) => <p key={i}>{n.date} · {n.text}</p>) : <p className="text-muted-foreground">Nenhuma novidade.</p>}
++        {(church.members.length > 4) && <p>Membros importados pelo suporte: {church.members.slice(4).join(", ")}</p>}
++      </div>
++      <div className={box}>
++        <h2 className="text-lg">Abrir chamado</h2>
++        <Input placeholder="Assunto" value={subject} onChange={(e) => setSubject(e.target.value)} />
++        <Textarea placeholder="Explique com detalhes" value={detail} onChange={(e) => setDetail(e.target.value)} />
++        <Button onClick={send}>Enviar</Button>
++      </div>
++      <div className={box}>
++        <h2 className="text-lg">Meus chamados</h2>
++        {tickets(s).filter((t) => t.church === church.id).map((t) => <p key={t.id}>#{t.id} · {t.subject} · <b>{s.tickets[t.id] ?? "Aberto"}</b></p>)}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/routes/_authenticated/painel.tsx b/src/routes/_authenticated/painel.tsx
+index 45a195f..56d03b3 100644
+--- a/src/routes/_authenticated/painel.tsx
++++ b/src/routes/_authenticated/painel.tsx
+@@ -127,6 +127,7 @@ function PanelLayout() {
+             <SelaivaLogo />
+           </Link>
+           <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
++            {!ceoMode && <Link to="/painel/suporte" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Suporte e avisos</Link>}
+             {ceoMode && (
+               <>
+                 {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"]] as const).map(([h, l]) => (

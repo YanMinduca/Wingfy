@@ -13,6 +13,7 @@ import { isChurchSlugAvailable } from "@/lib/platform";
 import { PLANS, getPlan, priceOf, yearlyPerMonth, yearlySavings, type Billing } from "@/lib/plans";
 import { DemoCheckout } from "@/components/demo/DemoCheckout";
 import { saveDemoPlan } from "@/lib/demo";
+import { isValidCpf, load, save } from "@/lib/platform-demo";
 import { useNavigate } from "@tanstack/react-router";
 import {
   DENOMINATIONS,
@@ -79,9 +80,12 @@ export function SignupWizard() {
   const [owner, setOwner] = useState<OwnerData>(emptyOwner);
   const [church, setChurch] = useState<ChurchData>(emptyChurch);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [planId, setPlanId] = useState("profissional");
+  const [planId, setPlanId] = useState(
+    () => (typeof window !== "undefined" && window.sessionStorage.getItem("selaiva:plan")) || "profissional",
+  );
   const [paid, setPaid] = useState(false);
   const navigate = useNavigate();
+  const [extra, setExtra] = useState({ address: "", responsible: "", pastor: "", cpf: "" });
   const [billing, setBilling] = useState<Billing>("mensal");
   const [accepted, setAccepted] = useState(false);
   const [ownerErrors, setOwnerErrors] = useState<FieldErrors<OwnerData>>({});
@@ -142,6 +146,10 @@ export function SignupWizard() {
       setTermsError(true);
       return;
     }
+    if (!hasBackend && (!extra.address.trim() || !extra.responsible.trim() || !extra.pastor.trim() || !isValidCpf(extra.cpf))) {
+      setSubmitError("Preencha endereço, responsável, pastor e um CPF válido.");
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
 
@@ -181,6 +189,14 @@ export function SignupWizard() {
   async function enterDemo() {
     const email = owner.email.trim().toLowerCase();
     saveDemoPlan(email, plan.id);
+    const s = load();
+    const id = 100 + s.signups.length;
+    save({ ...s, signups: [...s.signups, {
+      id, name: church.churchName, owner: extra.responsible, pastor: extra.pastor, cpf: extra.cpf, email,
+      phone: `55${owner.phone.replace(/\D/g, "")}`, address: `${extra.address} · ${church.city}/${church.state}`,
+      plan: plan.id, billing, method: plan.monthly ? "Simulado" : "Sem cobrança", active: true,
+      expiresIn: billing === "anual" ? 365 : 30, lateDays: 0, paid: plan.monthly > 0, members: [extra.responsible],
+    }] });
     await supabase.auth.signInWithPassword({ email, password: owner.password });
     await navigate({ to: "/painel" });
   }
@@ -480,6 +496,16 @@ export function SignupWizard() {
               </div>
             </dl>
 
+            {!hasBackend && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([["address", "Endereço da igreja"], ["responsible", "Quem é o responsável"], ["pastor", "Quem é o pastor"], ["cpf", "CPF do responsável"]] as const).map(([k, label]) => (
+                  <div key={k} className="space-y-1">
+                    <Label htmlFor={k}>{label}</Label>
+                    <Input id={k} value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="space-y-1.5">
               <div className="flex items-start gap-3">
                 <Checkbox id="terms" checked={accepted} onCheckedChange={(v) => { setAccepted(v === true); setTermsError(false); }} />

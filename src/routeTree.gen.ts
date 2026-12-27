@@ -35,6 +35,7 @@ import { Route as AuthenticatedPainelOracaoRouteImport } from './routes/_authent
 import { Route as AuthenticatedPainelPermissoesRouteImport } from './routes/_authenticated/painel.permissoes'
 import { Route as AuthenticatedPainelRelatorioRouteImport } from './routes/_authenticated/painel.relatorio'
 import { Route as AuthenticatedPainelSiteRouteImport } from './routes/_authenticated/painel.site'
+import { Route as AuthenticatedPainelSuporteRouteImport } from './routes/_authenticated/painel.suporte'
 import { Route as AuthenticatedPainelVisitantesRouteImport } from './routes/_authenticated/painel.visitantes'
 import { Route as AuthenticatedPainelDepartamentoIdRouteImport } from './routes/_authenticated/painel.departamento.$id'
 import { Route as AuthenticatedPainelEventoIdRouteImport } from './routes/_authenticated/painel.evento.$id'
@@ -183,6 +184,12 @@ const AuthenticatedPainelSiteRoute = AuthenticatedPainelSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => AuthenticatedPainelRoute,
 } as any)
+const AuthenticatedPainelSuporteRoute =
+  AuthenticatedPainelSuporteRouteImport.update({
+    id: '/suporte',
+    path: '/suporte',
+    getParentRoute: () => AuthenticatedPainelRoute,
+  } as any)
 const AuthenticatedPainelVisitantesRoute =
   AuthenticatedPainelVisitantesRouteImport.update({
     id: '/visitantes',
@@ -233,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
   '/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
   '/painel/site': typeof AuthenticatedPainelSiteRoute
+  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
   '/painel/': typeof AuthenticatedPainelIndexRoute
   '/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
@@ -263,6 +271,7 @@ export interface FileRoutesByTo {
   '/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
   '/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
   '/painel/site': typeof AuthenticatedPainelSiteRoute
+  '/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
   '/painel': typeof AuthenticatedPainelIndexRoute
   '/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
@@ -296,6 +305,7 @@ export interface FileRoutesById {
   '/_authenticated/painel/permissoes': typeof AuthenticatedPainelPermissoesRoute
   '/_authenticated/painel/relatorio': typeof AuthenticatedPainelRelatorioRoute
   '/_authenticated/painel/site': typeof AuthenticatedPainelSiteRoute
+  '/_authenticated/painel/suporte': typeof AuthenticatedPainelSuporteRoute
   '/_authenticated/painel/visitantes': typeof AuthenticatedPainelVisitantesRoute
   '/_authenticated/painel/': typeof AuthenticatedPainelIndexRoute
   '/_authenticated/painel/departamento/$id': typeof AuthenticatedPainelDepartamentoIdRoute
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/painel/permissoes'
     | '/painel/relatorio'
     | '/painel/site'
+    | '/painel/suporte'
     | '/painel/visitantes'
     | '/painel/'
     | '/painel/departamento/$id'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/painel/permissoes'
     | '/painel/relatorio'
     | '/painel/site'
+    | '/painel/suporte'
     | '/painel/visitantes'
     | '/painel'
     | '/painel/departamento/$id'
@@ -391,6 +403,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel/permissoes'
     | '/_authenticated/painel/relatorio'
     | '/_authenticated/painel/site'
+    | '/_authenticated/painel/suporte'
     | '/_authenticated/painel/visitantes'
     | '/_authenticated/painel/'
     | '/_authenticated/painel/departamento/$id'
@@ -594,6 +607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelSiteRouteImport
       parentRoute: typeof AuthenticatedPainelRoute
     }
+    '/_authenticated/painel/suporte': {
+      id: '/_authenticated/painel/suporte'
+      path: '/suporte'
+      fullPath: '/painel/suporte'
+      preLoaderRoute: typeof AuthenticatedPainelSuporteRouteImport
+      parentRoute: typeof AuthenticatedPainelRoute
+    }
     '/_authenticated/painel/visitantes': {
       id: '/_authenticated/painel/visitantes'
       path: '/visitantes'
@@ -641,6 +661,7 @@ interface AuthenticatedPainelRouteChildren {
   AuthenticatedPainelPermissoesRoute: typeof AuthenticatedPainelPermissoesRoute
   AuthenticatedPainelRelatorioRoute: typeof AuthenticatedPainelRelatorioRoute
   AuthenticatedPainelSiteRoute: typeof AuthenticatedPainelSiteRoute
+  AuthenticatedPainelSuporteRoute: typeof AuthenticatedPainelSuporteRoute
   AuthenticatedPainelVisitantesRoute: typeof AuthenticatedPainelVisitantesRoute
   AuthenticatedPainelIndexRoute: typeof AuthenticatedPainelIndexRoute
   AuthenticatedPainelDepartamentoIdRoute: typeof AuthenticatedPainelDepartamentoIdRoute
@@ -664,6 +685,7 @@ const AuthenticatedPainelRouteChildren: AuthenticatedPainelRouteChildren = {
   AuthenticatedPainelPermissoesRoute: AuthenticatedPainelPermissoesRoute,
   AuthenticatedPainelRelatorioRoute: AuthenticatedPainelRelatorioRoute,
   AuthenticatedPainelSiteRoute: AuthenticatedPainelSiteRoute,
+  AuthenticatedPainelSuporteRoute: AuthenticatedPainelSuporteRoute,
   AuthenticatedPainelVisitantesRoute: AuthenticatedPainelVisitantesRoute,
   AuthenticatedPainelIndexRoute: AuthenticatedPainelIndexRoute,
   AuthenticatedPainelDepartamentoIdRoute:

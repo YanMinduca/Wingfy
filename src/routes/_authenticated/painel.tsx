@@ -21,6 +21,7 @@ import {
   Trash2,
   DatabaseBackup,
 } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccess } from "@/hooks/use-access";
@@ -30,10 +31,11 @@ import { purgeStorageTrash } from "@/lib/storage-trash";
 import { forgetPushDevice, syncPush } from "@/lib/push";
 import { PushPrompt } from "@/components/push/PushPrompt";
 import { InstallPrompt } from "@/components/pwa/InstallApp";
-import { useRouterState } from "@tanstack/react-router";
+import { Navigate, useRouterState } from "@tanstack/react-router";
 import { DemoLocked, DemoPlanBar } from "@/components/demo/DemoPlanBar";
 import { PAGE_FEATURE, demoPlanOf } from "@/lib/demo";
 import { hasFeature } from "@/lib/plans";
+import { CEO_EMAIL } from "@/lib/ceo-demo";
 import { hasBackend } from "@/lib/backend";
 import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
 
@@ -102,8 +104,11 @@ function PanelLayout() {
   ] as const;
 
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const demoPlan = hasBackend ? null : demoPlanOf(email);
+  const ceoMode = hasBackend ? isCeo : email === CEO_EMAIL;
+  const demoPlan = hasBackend || ceoMode ? null : demoPlanOf(email);
   const allowed = (to: string) => !demoPlan || !PAGE_FEATURE[to] || hasFeature(demoPlan, PAGE_FEATURE[to]);
+
+  const hash = useRouterState({ select: (s) => s.location.hash });
 
   async function signOut() {
     await qc.cancelQueries();
@@ -122,8 +127,17 @@ function PanelLayout() {
             <SelaivaLogo />
           </Link>
           <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
+            {!ceoMode && <Link to="/painel/suporte" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Suporte e avisos</Link>}
+            {ceoMode && (
+              <>
+                {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"]] as const).map(([h, l]) => (
+                  <Link key={h} to="/painel/ceo" hash={h} className={`shrink-0 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                ))}
+                <Link to="/painel/backup" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+              </>
+            )}
             {items
-              .filter((i) => i.show && !(demoPlan && i.to === "/painel/ceo"))
+              .filter((i) => !ceoMode && i.show && !(demoPlan && i.to === "/painel/ceo"))
               .map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
@@ -136,7 +150,7 @@ function PanelLayout() {
                 >
                   <Icon className="h-4 w-4" />
                   {label}
-                  {!allowed(to) && <span aria-label="bloqueado no plano">🔒</span>}
+                  {!allowed(to) && <Lock className="ml-auto h-3 w-3 shrink-0 opacity-40" aria-label="Não incluído no plano" />}
                 </Link>
               ))}
           </nav>
@@ -156,7 +170,7 @@ function PanelLayout() {
           </div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-5 md:p-10">
+      <main className="min-w-0 flex-1 overflow-x-clip p-4 md:p-10">
         {!hasBackend && (
           <p role="status" className="mb-6 rounded-lg border border-primary/30 bg-primary-soft px-4 py-2 text-sm text-foreground print:hidden">
             <strong>Modo demonstração:</strong> dados de exemplo, sem banco de dados. O que você criar ou alterar vale só até recarregar a página.
@@ -165,7 +179,13 @@ function PanelLayout() {
         <InstallPrompt />
         <PushPrompt />
         {demoPlan && <DemoPlanBar planId={demoPlan} />}
-        {demoPlan && (!allowed(path) || path === "/painel/ceo") ? <DemoLocked planId={demoPlan} /> : <Outlet />}
+        {ceoMode && path !== "/painel/ceo" && path !== "/painel/backup" ? (
+          <Navigate to="/painel/ceo" replace />
+        ) : demoPlan && (!allowed(path) || path === "/painel/ceo") ? (
+          <DemoLocked planId={demoPlan} />
+        ) : (
+          <Outlet />
+        )}
         <button
           onClick={signOut}
           className="mt-10 flex items-center gap-2 text-sm text-muted-foreground md:hidden"
