@@ -30,6 +30,10 @@ import { purgeStorageTrash } from "@/lib/storage-trash";
 import { forgetPushDevice, syncPush } from "@/lib/push";
 import { PushPrompt } from "@/components/push/PushPrompt";
 import { InstallPrompt } from "@/components/pwa/InstallApp";
+import { useRouterState } from "@tanstack/react-router";
+import { DemoLocked, DemoPlanBar } from "@/components/demo/DemoPlanBar";
+import { PAGE_FEATURE, demoPlanOf } from "@/lib/demo";
+import { hasFeature } from "@/lib/plans";
 import { hasBackend } from "@/lib/backend";
 import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
 
@@ -97,6 +101,10 @@ function PanelLayout() {
     { to: "/painel/backup", label: "Backup", icon: DatabaseBackup, show: isFullAccess },
   ] as const;
 
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const demoPlan = hasBackend ? null : demoPlanOf(email);
+  const allowed = (to: string) => !demoPlan || !PAGE_FEATURE[to] || hasFeature(demoPlan, PAGE_FEATURE[to]);
+
   async function signOut() {
     await qc.cancelQueries();
     // Antes de sair: este aparelho deixa de receber os avisos desta conta
@@ -115,7 +123,7 @@ function PanelLayout() {
           </Link>
           <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
             {items
-              .filter((i) => i.show)
+              .filter((i) => i.show && !(demoPlan && i.to === "/painel/ceo"))
               .map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
@@ -128,6 +136,7 @@ function PanelLayout() {
                 >
                   <Icon className="h-4 w-4" />
                   {label}
+                  {!allowed(to) && <span aria-label="bloqueado no plano">🔒</span>}
                 </Link>
               ))}
           </nav>
@@ -155,7 +164,8 @@ function PanelLayout() {
         )}
         <InstallPrompt />
         <PushPrompt />
-        <Outlet />
+        {demoPlan && <DemoPlanBar planId={demoPlan} />}
+        {demoPlan && (!allowed(path) || path === "/painel/ceo") ? <DemoLocked planId={demoPlan} /> : <Outlet />}
         <button
           onClick={signOut}
           className="mt-10 flex items-center gap-2 text-sm text-muted-foreground md:hidden"

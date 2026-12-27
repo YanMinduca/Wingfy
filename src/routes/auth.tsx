@@ -10,6 +10,8 @@ import { PrivacyConsent } from "@/components/auth/PrivacyConsent";
 import { privacyConsentMetadata } from "@/lib/privacy";
 import { recordSend } from "@/lib/resend-limit";
 import { Label } from "@/components/ui/label";
+import { demoEmail } from "@/lib/demo";
+import { PLANS, type PlanId } from "@/lib/plans";
 import { hasBackend } from "@/lib/backend";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/integrations/supabase/demo-client";
 import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
@@ -40,6 +42,11 @@ function AuthPage() {
   const [accepted, setAccepted] = useState(false);
   const navigate = useNavigate();
   const redirectTo = typeof window === "undefined" ? "" : window.location.origin + (next ?? "/painel");
+
+  async function enterAs(plan: PlanId) {
+    await supabase.auth.signInWithPassword({ email: demoEmail(plan), password: DEMO_PASSWORD });
+    window.location.assign("/painel");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -104,6 +111,15 @@ function AuthPage() {
             <p className="mt-1 text-muted-foreground">
               O login é de teste: qualquer e-mail e senha entram. Os campos já vêm preenchidos com <span className="font-medium text-foreground">{DEMO_EMAIL}</span>.
             </p>
+          </div>
+        )}
+        {!hasBackend && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {PLANS.map((p) => (
+              <Button key={p.id} type="button" variant="outline" onClick={() => enterAs(p.id)}>
+                Demo {p.name}
+              </Button>
+            ))}
           </div>
         )}
         <form onSubmit={submit} className="mt-6 space-y-4">

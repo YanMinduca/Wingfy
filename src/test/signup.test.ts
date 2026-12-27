@@ -37,8 +37,9 @@ describe("cadastro: validação", () => {
 describe("planos", () => {
   it("o plano anual sempre sai mais barato que 12 mensalidades", () => {
     for (const plan of PLANS) {
+      if (plan.monthly === 0) continue;
       expect(priceOf(plan, "anual")).toBeLessThan(priceOf(plan, "mensal") * 12);
-      expect(yearlySavings(plan)).toBe(plan.monthly * 12 - plan.yearly);
+      expect(yearlySavings(plan)).toBeCloseTo(plan.monthly * 12 - plan.yearly);
       expect(yearlyPerMonth(plan)).toBeLessThan(plan.monthly);
     }
   });

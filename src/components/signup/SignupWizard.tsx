@@ -11,6 +11,9 @@ import { hasBackend } from "@/lib/backend";
 import { brl } from "@/lib/church";
 import { isChurchSlugAvailable } from "@/lib/platform";
 import { PLANS, getPlan, priceOf, yearlyPerMonth, yearlySavings, type Billing } from "@/lib/plans";
+import { DemoCheckout } from "@/components/demo/DemoCheckout";
+import { saveDemoPlan } from "@/lib/demo";
+import { useNavigate } from "@tanstack/react-router";
 import {
   DENOMINATIONS,
   SIZES,
@@ -76,7 +79,9 @@ export function SignupWizard() {
   const [owner, setOwner] = useState<OwnerData>(emptyOwner);
   const [church, setChurch] = useState<ChurchData>(emptyChurch);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [planId, setPlanId] = useState("crescimento");
+  const [planId, setPlanId] = useState("profissional");
+  const [paid, setPaid] = useState(false);
+  const navigate = useNavigate();
   const [billing, setBilling] = useState<Billing>("mensal");
   const [accepted, setAccepted] = useState(false);
   const [ownerErrors, setOwnerErrors] = useState<FieldErrors<OwnerData>>({});
@@ -173,6 +178,17 @@ export function SignupWizard() {
     }
   }
 
+  async function enterDemo() {
+    const email = owner.email.trim().toLowerCase();
+    saveDemoPlan(email, plan.id);
+    await supabase.auth.signInWithPassword({ email, password: owner.password });
+    await navigate({ to: "/painel" });
+  }
+
+  if (done && !hasBackend && plan.monthly > 0 && !paid) {
+    return <DemoCheckout plan={plan} billing={billing} onApproved={() => setPaid(true)} />;
+  }
+
   if (done) {
     return (
       <div className="text-center" data-testid="signup-success">
@@ -203,12 +219,19 @@ export function SignupWizard() {
             ? "A cobrança da assinatura ainda não está ativa: seu plano fica registrado como pendente."
             : "Esta é uma versão de demonstração: nenhum dado foi salvo e nenhuma cobrança foi feita."}
         </p>
-        <Button asChild className="mt-6">
-          <Link to="/auth">
-            Ir para o login
+        {hasBackend ? (
+          <Button asChild className="mt-6">
+            <Link to="/auth">
+              Ir para o login
+              <ArrowRight />
+            </Link>
+          </Button>
+        ) : (
+          <Button className="mt-6" onClick={enterDemo}>
+            Entrar no painel
             <ArrowRight />
-          </Link>
-        </Button>
+          </Button>
+        )}
       </div>
     );
   }
@@ -400,7 +423,7 @@ export function SignupWizard() {
                         </p>
                         {billing === "anual" && (
                           <p className="text-xs text-muted-foreground">
-                            {brl(p.yearly)} por ano · economiza {brl(yearlySavings(p))}
+                            {p.monthly === 0 ? "Grátis para sempre" : `${brl(p.yearly)} por ano · economiza ${brl(yearlySavings(p))}`}
                           </p>
                         )}
                       </div>
