@@ -6,7 +6,9 @@ import { GROWTH, basePrice, type Church } from "@/lib/ceo-demo";
 import { churches, load, month, notice, save, tickets, type Entry, type State } from "@/lib/platform-demo";
 import { brl } from "@/lib/church";
 import { downloadXls } from "@/lib/export";
-import { getPlan } from "@/lib/plans";
+import { SiteSettings } from "@/components/ceo/SiteSettings";
+import { openChurch } from "@/lib/acting";
+import { PLANS, getPlan, type PlanId } from "@/lib/plans";
 
 function useCeoState() {
   const [s, set] = useState<State>(load);
@@ -116,39 +118,49 @@ function Churches({ s, update, set }: Ctx) {
 
 function Manage({ c, s, update }: Ctx & { c: Church }) {
   const [form, setForm] = useState({ address: c.address, owner: c.owner, pastor: c.pastor });
-  const [member, setMember] = useState("");
-  const change = (patch: Partial<Church>, what: string) =>
-    update({ edits: { ...s.edits, [c.id]: { ...s.edits[c.id], ...patch } } }, `${c.name}: ${what}`, c.id, `A equipe de suporte ${what}.`);
-  const importFile = async (file?: File) => {
-    if (!file) return;
-    const XLSX = await import("xlsx");
-    const book = XLSX.read(await file.arrayBuffer());
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]!]!, { header: 1 });
-    const names = rows.slice(1).map((r) => String(r[0] ?? "").trim()).filter(Boolean);
-    const room = (getPlan(c.plan)!.limits.people ?? Infinity) - c.members.length;
-    if (names.length > room) return alert(`O plano só tem ${Math.max(0, room)} vagas e o arquivo traz ${names.length} nomes. Nada foi importado.`);
-    if (names.length) change({ members: [...c.members, ...names] }, `importou ${names.length} membros`);
+  const edit = (patch: Partial<Church>) => ({ ...s.edits, [c.id]: { ...s.edits[c.id], ...patch } });
+  const changePlan = (plan: PlanId) => {
+    const why = prompt(`Por que mudar ${c.name} para ${getPlan(plan)!.name}?`);
+    if (!why?.trim()) return;
+    update({ edits: edit({ plan }), moves: [{ church: c.name, from: c.plan, to: plan, date: new Date().toLocaleDateString("pt-BR") }, ...s.moves] }, `${c.name}: plano ${c.plan} → ${plan}`, c.id, `A equipe de suporte mudou o plano para ${getPlan(plan)!.name}. Motivo: ${why}`);
   };
   const free = () => confirm(`Liberar ${c.name} sem pagamento neste mês?`) &&
-    update({ comp: { ...s.comp, [c.id]: month() }, off: { ...s.off, [c.id]: false }, edits: { ...s.edits, [c.id]: { ...s.edits[c.id], active: true } } }, `Liberou ${c.name} sem pagamento`, c.id, "A equipe de suporte liberou o acesso sem pagamento neste mês.");
+    update({ comp: { ...s.comp, [c.id]: month() }, off: { ...s.off, [c.id]: false }, edits: edit({ active: true }) }, `Liberou ${c.name} sem pagamento`, c.id, "A equipe de suporte liberou o acesso sem pagamento neste mês.");
   return (
     <>
+      <Button onClick={() => openChurch(c.id)}>Abrir o painel desta igreja</Button>
       {(["address", "owner", "pastor"] as const).map((k) => (
         <Input key={k} aria-label={k} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
       ))}
-      <Button size="sm" onClick={() => change(form, "alterou os dados da igreja (endereço, responsável ou pastor)")}>Salvar dados</Button>
-      <p className="font-semibold">Membros ({c.members.length})</p>
-      {c.members.map((m, i) => (
-        <p key={i} className="flex justify-between gap-2">{m}
-          <button type="button" className="text-destructive" onClick={() => confirm(`Remover ${m}?`) && change({ members: c.members.filter((_, j) => j !== i) }, `removeu o membro ${m}`)}>remover</button>
-        </p>
-      ))}
       <div className="flex flex-wrap gap-2">
-        <Input className="w-48" placeholder="Novo membro" value={member} onChange={(e) => setMember(e.target.value)} />
-        <Button size="sm" variant="outline" onClick={() => { if (member.trim() && c.members.length < (getPlan(c.plan)!.limits.people ?? Infinity)) { change({ members: [...c.members, member.trim()] }, `adicionou o membro ${member.trim()}`); setMember(""); } }}>Adicionar</Button>
+        <Button size="sm" onClick={() => update({ edits: edit(form) }, `${c.name}: alterou dados`, c.id, "A equipe de suporte alterou os dados da igreja (endereço, responsável ou pastor).")}>Salvar dados</Button>
+        <select aria-label="Plano" className="rounded-md border bg-card px-2" value={c.plan} onChange={(e) => changePlan(e.target.value as PlanId)}>
+          {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <Button size="sm" variant="outline" onClick={free}>Ativar sem pagamento</Button>
       </div>
-      <label className="block">Importar CSV ou Excel (nomes na 1ª coluna, com cabeçalho): <input type="file" accept=".csv,.xlsx,.xls" onChange={(e) => void importFile(e.target.files?.[0])} /></label>
-      <Button size="sm" variant="outline" onClick={free}>Ativar sem pagamento</Button>
+    </>
+  );
+}
+
+function Conversion({ s }: Ctx) {
+  const rank = (id: string) => PLANS.findIndex((p) => p.id === id);
+  const up = s.moves.filter((m) => rank(m.to) > rank(m.from));
+  return (
+    <>
+      <Card>
+        <h2 className="text-lg">Conversão de clientes</h2>
+        <p>Subiram de plano: <b>{up.length}</b> (saíram do Gratuito: <b>{up.filter((m) => m.from === "gratuito").length}</b>) · Desceram: <b>{s.moves.length - up.length}</b></p>
+        {s.moves.map((m, i) => <p key={i}>{m.date} · {m.church}: {getPlan(m.from)!.name} → {getPlan(m.to)!.name} <span className={rank(m.to) > rank(m.from) ? "text-primary" : "text-destructive"}>({rank(m.to) > rank(m.from) ? "subiu" : "desceu"})</span></p>)}
+      </Card>
+      <Card>
+        <h2 className="text-lg">Desistências no pagamento ({s.leads.length})</h2>
+        {s.leads.map((l) => (
+          <p key={l.email} className="break-words">{l.date} · {l.church} · {l.name} · {l.email} · plano {getPlan(l.plan)!.name}{" "}
+            <a className="text-primary underline" target="_blank" rel="noreferrer" href={wa(l.phone, `Olá, ${l.name}! Vi que o cadastro da ${l.church} parou no pagamento. Posso ajudar?`)}>WhatsApp</a>
+          </p>
+        ))}
+      </Card>
     </>
   );
 }
@@ -267,7 +279,7 @@ function Users({ s }: Ctx) {
   );
 }
 
-const TITLES: Record<string, string> = { geral: "Dashboard", igrejas: "Igrejas", financeiro: "Financeiro", assinaturas: "Assinaturas", suporte: "Suporte", usuarios: "Usuários" };
+const TITLES: Record<string, string> = { geral: "Dashboard", igrejas: "Igrejas", financeiro: "Financeiro", assinaturas: "Assinaturas", suporte: "Suporte", usuarios: "Usuários", site: "Site e agenda" };
 
 export function CeoPanel() {
   const hash = useRouterState({ select: (r) => r.location.hash });
@@ -278,10 +290,11 @@ export function CeoPanel() {
       <div><h1 className="text-3xl">{TITLES[section]}</h1><p className="text-sm text-muted-foreground">Dados fictícios de demonstração.</p></div>
       {section === "geral" && <Overview {...ctx} />}
       {section === "igrejas" && <Churches {...ctx} />}
-      {section === "financeiro" && <Finance {...ctx} />}
+      {section === "financeiro" && <><Finance {...ctx} /><Conversion {...ctx} /></>}
       {section === "assinaturas" && [...churches(ctx.s)].sort((a, b) => a.expiresIn - b.expiresIn).map((c) => <Subscription key={c.id} c={c} {...ctx} />)}
       {section === "suporte" && <Support {...ctx} />}
       {section === "usuarios" && <Users {...ctx} />}
+      {section === "site" && <SiteSettings />}
     </div>
   );
 }

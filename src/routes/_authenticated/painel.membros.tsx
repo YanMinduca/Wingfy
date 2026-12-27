@@ -1,3 +1,7 @@
+import { ImportMembers } from "@/components/ImportMembers";
+import { hasBackend } from "@/lib/backend";
+import { demoPlanOf } from "@/lib/demo";
+import { getPlan, hasFeature } from "@/lib/plans";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -37,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/painel/membros")({
 
 function MembersPage() {
   const { can, isFullAccess, data: access } = useAccess();
+  const { email: me } = useAccess();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -169,6 +174,9 @@ function MembersPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl text-foreground">Membros</h1>
         <div className="flex flex-wrap gap-2">
+          {can("edit_member") && (hasBackend || hasFeature(demoPlanOf(me), "importSpreadsheet")) && (
+            <ImportMembers limit={hasBackend ? null : getPlan(demoPlanOf(me))!.limits.people} onDone={() => void qc.invalidateQueries()} />
+          )}
           {can("edit_member") && (
             <OptimizePhotosButton
               paths={data.map((m) => m.photo_path).filter((p): p is string => !!p)}

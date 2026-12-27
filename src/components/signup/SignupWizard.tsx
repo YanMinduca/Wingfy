@@ -1,3 +1,6 @@
+import { PasswordInput } from "@/components/PasswordInput";
+import { TURNSTILE_KEY, Turnstile } from "@/components/Turnstile";
+import { EmailCode } from "@/components/demo/EmailCode";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -84,6 +87,8 @@ export function SignupWizard() {
     () => (typeof window !== "undefined" && window.sessionStorage.getItem("selaiva:plan")) || "profissional",
   );
   const [paid, setPaid] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [captcha, setCaptcha] = useState("");
   const navigate = useNavigate();
   const [extra, setExtra] = useState({ address: "", responsible: "", pastor: "", cpf: "" });
   const [billing, setBilling] = useState<Billing>("mensal");
@@ -150,6 +155,10 @@ export function SignupWizard() {
       setSubmitError("Preencha endereço, responsável, pastor e um CPF válido.");
       return;
     }
+    if (hasBackend && TURNSTILE_KEY && !captcha) {
+      setSubmitError("Confirme que você não é um robô.");
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
 
@@ -167,7 +176,7 @@ export function SignupWizard() {
       const { data, error } = await supabase.auth.signUp({
         email: owner.email.trim().toLowerCase(),
         password: owner.password,
-        options: {
+        options: { captchaToken: captcha,
           data: signupMetadata(owner, church, planId, billing),
           emailRedirectTo: `${window.location.origin}/auth`,
         },
@@ -201,8 +210,12 @@ export function SignupWizard() {
     await navigate({ to: "/painel" });
   }
 
+  if (done && !hasBackend && !verified) {
+    return <EmailCode email={owner.email} onOk={() => setVerified(true)} />;
+  }
+
   if (done && !hasBackend && plan.monthly > 0 && !paid) {
-    return <DemoCheckout plan={plan} billing={billing} onApproved={() => setPaid(true)} />;
+    return <DemoCheckout plan={plan} billing={billing} onApproved={() => setPaid(true)} lead={{ name: owner.fullName, church: church.churchName, phone: `55${owner.phone.replace(/\D/g, "")}`, email: owner.email }} />;
   }
 
   if (done) {
@@ -286,12 +299,12 @@ export function SignupWizard() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="password" label="Senha" error={ownerErrors.password} hint="Mínimo de 8 caracteres.">
-                <Input id="password" type="password" autoComplete="new-password" value={owner.password} onChange={(e) => setOwnerField("password", e.target.value)} />
+                <PasswordInput meter id="password" autoComplete="new-password" value={owner.password} onChange={(e) => setOwnerField("password", e.target.value)} />
               </Field>
               <Field id="confirmPassword" label="Confirmar senha" error={ownerErrors.confirmPassword}>
-                <Input
+                <PasswordInput
                   id="confirmPassword"
-                  type="password"
+                  
                   autoComplete="new-password"
                   value={owner.confirmPassword}
                   onChange={(e) => setOwnerField("confirmPassword", e.target.value)}
@@ -506,6 +519,7 @@ export function SignupWizard() {
                 ))}
               </div>
             )}
+            <Turnstile onToken={setCaptcha} />
             <div className="space-y-1.5">
               <div className="flex items-start gap-3">
                 <Checkbox id="terms" checked={accepted} onCheckedChange={(v) => { setAccepted(v === true); setTermsError(false); }} />

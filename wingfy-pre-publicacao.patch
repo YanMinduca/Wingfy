@@ -1,0 +1,806 @@
+diff --git a/src/components/ImportMembers.tsx b/src/components/ImportMembers.tsx
+new file mode 100644
+index 0000000..d148a37
+--- /dev/null
++++ b/src/components/ImportMembers.tsx
+@@ -0,0 +1,42 @@
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
++import { supabase } from "@/integrations/supabase/client";
++import { downloadXls } from "@/lib/export";
++
++const HEAD = ["Nome completo", "Telefone", "E-mail"];
++const SAMPLE = [["Maria da Silva", "(12) 90000-0001", "maria@exemplo.com"], ["José Santos", "(12) 90000-0002", ""]];
++
++export function ImportMembers({ limit, onDone }: { limit: number | null; onDone: () => void }) {
++  const [msg, setMsg] = useState("");
++  const send = async (file?: File) => {
++    if (!file) return;
++    try {
++      const XLSX = await import("xlsx");
++      const book = XLSX.read(await file.arrayBuffer(), { raw: true, codepage: 65001 });
++      const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]!]!, { header: 1 }).slice(1)
++        .map((r) => ({ full_name: String(r[0] ?? "").trim(), phone: String(r[1] ?? "").trim() || null, email: String(r[2] ?? "").trim() || null, status: "membro_ativo", approval_status: "aprovado" }))
++        .filter((r) => r.full_name);
++      if (!rows.length) return setMsg("Nenhum nome encontrado. Confira o modelo.");
++      const { data } = await supabase.from("members").select("id");
++      if (limit !== null && (data?.length ?? 0) + rows.length > limit) return setMsg("O arquivo ultrapassa o limite do plano. Nada foi importado.");
++      const { error } = await supabase.from("members").insert(rows as never);
++      if (error) throw error;
++      setMsg(`${rows.length} membros importados.`);
++      onDone();
++    } catch { setMsg("Não foi possível importar. Confira o arquivo e tente de novo."); }
++  };
++  return (
++    <Dialog>
++      <DialogTrigger asChild><Button variant="outline">Importar membros</Button></DialogTrigger>
++      <DialogContent className="max-h-[90vh] overflow-y-auto">
++        <DialogHeader><DialogTitle>Importar membros</DialogTitle></DialogHeader>
++        <ol className="list-decimal pl-5 text-sm"><li>Baixe o modelo.</li><li>Preencha uma pessoa por linha, sem mudar a ordem das colunas. Só o nome é obrigatório.</li><li>Apague os exemplos, salve em Excel ou CSV e envie.</li></ol>
++        <div className="overflow-x-auto"><table className="w-full border text-xs"><tbody>{[HEAD, ...SAMPLE].map((r, i) => <tr key={i} className={i ? "" : "font-semibold"}>{r.map((c, j) => <td key={j} className="border p-1">{c}</td>)}</tr>)}</tbody></table></div>
++        <Button variant="secondary" onClick={() => downloadXls("modelo-membros", [HEAD, ...SAMPLE], "Membros")}>Baixar modelo</Button>
++        <input type="file" accept=".csv,.xlsx,.xls" aria-label="Arquivo" onChange={(e) => { void send(e.target.files?.[0]); e.target.value = ""; }} />
++        <p role="status" className="text-sm">{msg}</p>
++      </DialogContent>
++    </Dialog>
++  );
++}
+diff --git a/src/components/PasswordInput.tsx b/src/components/PasswordInput.tsx
+new file mode 100644
+index 0000000..47cb8bf
+--- /dev/null
++++ b/src/components/PasswordInput.tsx
+@@ -0,0 +1,25 @@
++import { useState, type ComponentProps } from "react";
++import { Eye, EyeOff } from "lucide-react";
++import { Input } from "@/components/ui/input";
++
++export function PasswordInput({ meter, ...props }: ComponentProps<typeof Input> & { meter?: boolean }) {
++  const [show, setShow] = useState(false);
++  const v = String(props.value ?? "");
++  const score = [v.length >= 8, v.length >= 12, /[a-z]/.test(v) && /[A-Z]/.test(v), /\d/.test(v), /[^A-Za-z0-9]/.test(v)].filter(Boolean).length;
++  return (
++    <>
++      <div className="relative">
++        <Input {...props} type={show ? "text" : "password"} className="pr-10" />
++        <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label={show ? "Ocultar" : "Exibir"} onClick={() => setShow(!show)}>
++          {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
++        </button>
++      </div>
++      {meter && v && (
++        <p className="text-xs text-muted-foreground" aria-live="polite">
++          <progress className="mr-2 h-1.5 w-28" max={5} value={score} />
++          Força: {v.length < 8 || score < 3 ? "fraca" : score < 4 ? "média" : "forte"}
++        </p>
++      )}
++    </>
++  );
++}
+diff --git a/src/components/Turnstile.tsx b/src/components/Turnstile.tsx
+new file mode 100644
+index 0000000..982a14e
+--- /dev/null
++++ b/src/components/Turnstile.tsx
+@@ -0,0 +1,28 @@
++import { useEffect, useRef } from "react";
++import { hasBackend } from "@/lib/backend";
++
++/** Chave de TESTE do Cloudflare (sempre aprova), usada só na demonstração. */
++export const TURNSTILE_KEY: string = import.meta.env["VITE_TURNSTILE_SITE_KEY"] || (hasBackend ? "" : "1x00000000000000000000AA");
++type Api = { render: (el: HTMLElement, o: Record<string, unknown>) => string; remove: (id: string) => void };
++
++export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
++  const box = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    if (!TURNSTILE_KEY) return;
++    let id: string | undefined;
++    const api = () => (window as unknown as { turnstile?: Api }).turnstile;
++    if (!document.getElementById("cf-turnstile")) {
++      const s = document.createElement("script");
++      s.id = "cf-turnstile"; s.async = true;
++      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
++      document.head.appendChild(s);
++    }
++    const timer = window.setInterval(() => {
++      if (!api() || !box.current) return;
++      window.clearInterval(timer);
++      id = api()!.render(box.current, { sitekey: TURNSTILE_KEY, callback: onToken, "expired-callback": () => onToken("") });
++    }, 200);
++    return () => { window.clearInterval(timer); if (id) api()?.remove(id); };
++  }, []);
++  return <div ref={box} />;
++}
+diff --git a/src/components/ceo/CeoPanel.tsx b/src/components/ceo/CeoPanel.tsx
+index ed0ef89..2df5b06 100644
+--- a/src/components/ceo/CeoPanel.tsx
++++ b/src/components/ceo/CeoPanel.tsx
+@@ -6,6 +6,7 @@ import { GROWTH, basePrice, type Church } from "@/lib/ceo-demo";
+ import { churches, load, month, notice, save, tickets, type Entry, type State } from "@/lib/platform-demo";
+ import { brl } from "@/lib/church";
+ import { downloadXls } from "@/lib/export";
++import { SiteSettings } from "@/components/ceo/SiteSettings";
+ import { openChurch } from "@/lib/acting";
+ import { PLANS, getPlan, type PlanId } from "@/lib/plans";
+ 
+@@ -278,7 +279,7 @@ function Users({ s }: Ctx) {
+   );
+ }
+ 
+-const TITLES: Record<string, string> = { geral: "Dashboard", igrejas: "Igrejas", financeiro: "Financeiro", assinaturas: "Assinaturas", suporte: "Suporte", usuarios: "Usuários" };
++const TITLES: Record<string, string> = { geral: "Dashboard", igrejas: "Igrejas", financeiro: "Financeiro", assinaturas: "Assinaturas", suporte: "Suporte", usuarios: "Usuários", site: "Site e agenda" };
+ 
+ export function CeoPanel() {
+   const hash = useRouterState({ select: (r) => r.location.hash });
+@@ -293,6 +294,7 @@ export function CeoPanel() {
+       {section === "assinaturas" && [...churches(ctx.s)].sort((a, b) => a.expiresIn - b.expiresIn).map((c) => <Subscription key={c.id} c={c} {...ctx} />)}
+       {section === "suporte" && <Support {...ctx} />}
+       {section === "usuarios" && <Users {...ctx} />}
++      {section === "site" && <SiteSettings />}
+     </div>
+   );
+ }
+diff --git a/src/components/ceo/SiteSettings.tsx b/src/components/ceo/SiteSettings.tsx
+new file mode 100644
+index 0000000..d3af92e
+--- /dev/null
++++ b/src/components/ceo/SiteSettings.tsx
+@@ -0,0 +1,37 @@
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { loadSite, saveSite, slotLabel, type SiteConfig } from "@/lib/site-config";
++
++export function SiteSettings() {
++  const [s, set] = useState(loadSite);
++  const [slot, setSlot] = useState("");
++  const update = (patch: Partial<SiteConfig>) => { const next = { ...s, ...patch }; set(next); saveSite(next); };
++  const box = "space-y-2 rounded-2xl border bg-card p-4 text-sm";
++  return (
++    <>
++      <p className="text-sm text-destructive">Sem banco conectado, isto vale apenas neste navegador.</p>
++      <div className={box}>
++        <h2 className="text-lg">Redes e contato</h2>
++        {([["instagram", "Link do Instagram"], ["tiktok", "Link do TikTok"], ["whatsapp", "WhatsApp com DDI e DDD (55...)"], ["email", "E-mail de contato"]] as const).map(([k, l]) => (
++          <label key={k} className="block">{l}<Input value={s[k]} onChange={(e) => update({ [k]: e.target.value.trim() })} /></label>
++        ))}
++      </div>
++      <div className={box}>
++        <h2 className="text-lg">Horários disponíveis para reunião</h2>
++        <div className="flex flex-wrap gap-2">
++          <Input type="datetime-local" className="w-64" value={slot} onChange={(e) => setSlot(e.target.value)} />
++          <Button onClick={() => { if (slot && !s.slots.includes(slot)) update({ slots: [...s.slots, slot].sort() }); }}>Adicionar</Button>
++        </div>
++        {s.slots.map((x) => {
++          const m = s.meetings.find((y) => y.slot === x);
++          return (
++            <p key={x} className="flex flex-wrap justify-between gap-2">{slotLabel(x)} {m ? `· pedido por ${m.name} (${m.contact})` : "· livre"}
++              <button type="button" className="text-destructive" onClick={() => update({ slots: s.slots.filter((y) => y !== x), meetings: s.meetings.filter((y) => y.slot !== x) })}>remover</button>
++            </p>
++          );
++        })}
++      </div>
++    </>
++  );
++}
+diff --git a/src/components/demo/EmailCode.tsx b/src/components/demo/EmailCode.tsx
+new file mode 100644
+index 0000000..94916b5
+--- /dev/null
++++ b/src/components/demo/EmailCode.tsx
+@@ -0,0 +1,19 @@
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++
++/** Confirmação de e-mail SIMULADA: nada é enviado, o código aparece na tela. */
++export function EmailCode({ email, onOk }: { email: string; onOk: () => void }) {
++  const [code] = useState(() => String(Math.floor(100000 + Math.random() * 900000)));
++  const [typed, setTyped] = useState("");
++  const [wrong, setWrong] = useState(false);
++  return (
++    <div className="mx-auto max-w-sm space-y-3 text-center">
++      <h1 className="text-2xl">Confirme seu e-mail</h1>
++      <p className="text-sm text-muted-foreground">Demonstração: o código para {email} é <b>{code}</b>.</p>
++      <Input inputMode="numeric" maxLength={6} aria-label="Código" value={typed} onChange={(e) => setTyped(e.target.value)} />
++      {wrong && <p role="alert" className="text-sm text-destructive">Código incorreto.</p>}
++      <Button className="w-full" onClick={() => (typed === code ? onOk() : setWrong(true))}>Confirmar</Button>
++    </div>
++  );
++}
+diff --git a/src/components/landing/Landing.tsx b/src/components/landing/Landing.tsx
+index 8dc4a14..3e817df 100644
+--- a/src/components/landing/Landing.tsx
++++ b/src/components/landing/Landing.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
+ import { useNavigate } from "@tanstack/react-router";
+ import { LANDING_CSS, LANDING_HTML } from "./landing-content";
+ import { PLANS_CSS, PLANS_HTML } from "./landing-plans";
++import { loadSite, waLink } from "@/lib/site-config";
+ import { initLanding } from "./landing-script";
+ 
+ const HTML = LANDING_HTML.replace('<section class="fim" id="planos">', `${PLANS_HTML}<section class="fim">`);
+@@ -15,7 +16,12 @@ export function Landing() {
+     const root = ref.current;
+     if (!root) return;
+     // O script cria abas e marcadores; recomeça do HTML original para não duplicar se o efeito rodar de novo.
+-    root.innerHTML = HTML;
++    const site = loadSite();
++    const socials = ([["Instagram", site.instagram], ["TikTok", site.tiktok], ["WhatsApp", site.whatsapp && waLink(site.whatsapp, "Olá!")]] as const)
++      .filter(([, url]) => url && /^https:\/\//.test(url))
++      .map(([name, url]) => `<a href="${url.replace(/"/g, "%22")}" target="_blank" rel="noreferrer">${name}</a>`);
++    const links = [["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Contato"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]].map(([h, n]) => `<a href="${h}">${n}</a>`);
++    root.innerHTML = HTML.replace("</footer>", `<div class="w" style="display:flex;flex-wrap:wrap;gap:18px;padding-block:14px">${[...links, ...socials].join("")}</div></footer>`);
+     const stop = initLanding(root);
+     const onClick = (e: MouseEvent) => {
+       const a = (e.target as HTMLElement).closest("a");
+diff --git a/src/components/public/PublicPage.tsx b/src/components/public/PublicPage.tsx
+new file mode 100644
+index 0000000..31cf026
+--- /dev/null
++++ b/src/components/public/PublicPage.tsx
+@@ -0,0 +1,12 @@
++import type { ReactNode } from "react";
++
++const LINKS = [["/", "Início"], ["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Contato"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]];
++export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
++  return (
++    <main className="mx-auto min-h-screen max-w-2xl space-y-5 px-4 py-10">
++      <nav className="flex flex-wrap gap-4 text-sm text-primary">{LINKS.map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav>
++      <h1 className="text-4xl">{title}</h1>
++      {children}
++    </main>
++  );
++}
+diff --git a/src/components/signup/SignupWizard.tsx b/src/components/signup/SignupWizard.tsx
+index 214091e..7d9c012 100644
+--- a/src/components/signup/SignupWizard.tsx
++++ b/src/components/signup/SignupWizard.tsx
+@@ -1,3 +1,6 @@
++import { PasswordInput } from "@/components/PasswordInput";
++import { TURNSTILE_KEY, Turnstile } from "@/components/Turnstile";
++import { EmailCode } from "@/components/demo/EmailCode";
+ import { Link } from "@tanstack/react-router";
+ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2 } from "lucide-react";
+ import { useState, type ReactNode } from "react";
+@@ -84,6 +87,8 @@ export function SignupWizard() {
+     () => (typeof window !== "undefined" && window.sessionStorage.getItem("selaiva:plan")) || "profissional",
+   );
+   const [paid, setPaid] = useState(false);
++  const [verified, setVerified] = useState(false);
++  const [captcha, setCaptcha] = useState("");
+   const navigate = useNavigate();
+   const [extra, setExtra] = useState({ address: "", responsible: "", pastor: "", cpf: "" });
+   const [billing, setBilling] = useState<Billing>("mensal");
+@@ -150,6 +155,10 @@ export function SignupWizard() {
+       setSubmitError("Preencha endereço, responsável, pastor e um CPF válido.");
+       return;
+     }
++    if (hasBackend && TURNSTILE_KEY && !captcha) {
++      setSubmitError("Confirme que você não é um robô.");
++      return;
++    }
+     setSubmitError(null);
+     setSubmitting(true);
+ 
+@@ -167,7 +176,7 @@ export function SignupWizard() {
+       const { data, error } = await supabase.auth.signUp({
+         email: owner.email.trim().toLowerCase(),
+         password: owner.password,
+-        options: {
++        options: { captchaToken: captcha,
+           data: signupMetadata(owner, church, planId, billing),
+           emailRedirectTo: `${window.location.origin}/auth`,
+         },
+@@ -201,6 +210,10 @@ export function SignupWizard() {
+     await navigate({ to: "/painel" });
+   }
+ 
++  if (done && !hasBackend && !verified) {
++    return <EmailCode email={owner.email} onOk={() => setVerified(true)} />;
++  }
++
+   if (done && !hasBackend && plan.monthly > 0 && !paid) {
+     return <DemoCheckout plan={plan} billing={billing} onApproved={() => setPaid(true)} lead={{ name: owner.fullName, church: church.churchName, phone: `55${owner.phone.replace(/\D/g, "")}`, email: owner.email }} />;
+   }
+@@ -286,12 +299,12 @@ export function SignupWizard() {
+             </div>
+             <div className="grid gap-4 sm:grid-cols-2">
+               <Field id="password" label="Senha" error={ownerErrors.password} hint="Mínimo de 8 caracteres.">
+-                <Input id="password" type="password" autoComplete="new-password" value={owner.password} onChange={(e) => setOwnerField("password", e.target.value)} />
++                <PasswordInput meter id="password" autoComplete="new-password" value={owner.password} onChange={(e) => setOwnerField("password", e.target.value)} />
+               </Field>
+               <Field id="confirmPassword" label="Confirmar senha" error={ownerErrors.confirmPassword}>
+-                <Input
++                <PasswordInput
+                   id="confirmPassword"
+-                  type="password"
++                  
+                   autoComplete="new-password"
+                   value={owner.confirmPassword}
+                   onChange={(e) => setOwnerField("confirmPassword", e.target.value)}
+@@ -506,6 +519,7 @@ export function SignupWizard() {
+                 ))}
+               </div>
+             )}
++            <Turnstile onToken={setCaptcha} />
+             <div className="space-y-1.5">
+               <div className="flex items-start gap-3">
+                 <Checkbox id="terms" checked={accepted} onCheckedChange={(v) => { setAccepted(v === true); setTermsError(false); }} />
+diff --git a/src/lib/site-config.ts b/src/lib/site-config.ts
+new file mode 100644
+index 0000000..b585b5b
+--- /dev/null
++++ b/src/lib/site-config.ts
+@@ -0,0 +1,12 @@
++/** Contatos, redes e agenda do site. Sem banco, ficam só neste navegador: para publicar, preencha DEFAULTS. */
++export type SiteConfig = { instagram: string; tiktok: string; whatsapp: string; email: string; slots: string[]; meetings: { slot: string; name: string; contact: string }[] };
++export const DEFAULTS: SiteConfig = { instagram: "", tiktok: "", whatsapp: "", email: "", slots: [], meetings: [] };
++const KEY = "selaiva:site";
++export function loadSite(): SiteConfig {
++  try { return { ...DEFAULTS, ...JSON.parse(window.localStorage.getItem(KEY) ?? "{}") }; } catch { return DEFAULTS; }
++}
++export function saveSite(c: SiteConfig) {
++  try { window.localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* sem armazenamento */ }
++}
++export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
++export const slotLabel = (s: string) => new Date(s).toLocaleString("pt-BR", { dateStyle: "full", timeStyle: "short" });
+diff --git a/src/routeTree.gen.ts b/src/routeTree.gen.ts
+index 6144cf9..9565f04 100644
+--- a/src/routeTree.gen.ts
++++ b/src/routeTree.gen.ts
+@@ -13,8 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
+ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+ import { Route as AuthRouteImport } from './routes/auth'
+ import { Route as CadastroRouteImport } from './routes/cadastro'
++import { Route as ContatoRouteImport } from './routes/contato'
++import { Route as FaqRouteImport } from './routes/faq'
+ import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+ import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
++import { Route as SobreRouteImport } from './routes/sobre'
++import { Route as TermosRouteImport } from './routes/termos'
+ import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+ import { Route as ConviteCodeRouteImport } from './routes/convite.$code'
+ import { Route as EventosIndexRouteImport } from './routes/eventos.index'
+@@ -60,6 +64,16 @@ const CadastroRoute = CadastroRouteImport.update({
+   path: '/cadastro',
+   getParentRoute: () => rootRouteImport,
+ } as any)
++const ContatoRoute = ContatoRouteImport.update({
++  id: '/contato',
++  path: '/contato',
++  getParentRoute: () => rootRouteImport,
++} as any)
++const FaqRoute = FaqRouteImport.update({
++  id: '/faq',
++  path: '/faq',
++  getParentRoute: () => rootRouteImport,
++} as any)
+ const PrivacidadeRoute = PrivacidadeRouteImport.update({
+   id: '/privacidade',
+   path: '/privacidade',
+@@ -70,6 +84,16 @@ const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+   path: '/redefinir-senha',
+   getParentRoute: () => rootRouteImport,
+ } as any)
++const SobreRoute = SobreRouteImport.update({
++  id: '/sobre',
++  path: '/sobre',
++  getParentRoute: () => rootRouteImport,
++} as any)
++const TermosRoute = TermosRouteImport.update({
++  id: '/termos',
++  path: '/termos',
++  getParentRoute: () => rootRouteImport,
++} as any)
+ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
+   id: '/painel',
+   path: '/painel',
+@@ -219,8 +243,12 @@ export interface FileRoutesByFullPath {
+   '/': typeof IndexRoute
+   '/auth': typeof AuthRoute
+   '/cadastro': typeof CadastroRoute
++  '/contato': typeof ContatoRoute
++  '/faq': typeof FaqRoute
+   '/privacidade': typeof PrivacidadeRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
++  '/sobre': typeof SobreRoute
++  '/termos': typeof TermosRoute
+   '/painel': typeof AuthenticatedPainelRouteWithChildren
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+@@ -251,8 +279,12 @@ export interface FileRoutesByTo {
+   '/': typeof IndexRoute
+   '/auth': typeof AuthRoute
+   '/cadastro': typeof CadastroRoute
++  '/contato': typeof ContatoRoute
++  '/faq': typeof FaqRoute
+   '/privacidade': typeof PrivacidadeRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
++  '/sobre': typeof SobreRoute
++  '/termos': typeof TermosRoute
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+   '/eventos': typeof EventosIndexRoute
+@@ -284,8 +316,12 @@ export interface FileRoutesById {
+   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+   '/auth': typeof AuthRoute
+   '/cadastro': typeof CadastroRoute
++  '/contato': typeof ContatoRoute
++  '/faq': typeof FaqRoute
+   '/privacidade': typeof PrivacidadeRoute
+   '/redefinir-senha': typeof RedefinirSenhaRoute
++  '/sobre': typeof SobreRoute
++  '/termos': typeof TermosRoute
+   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
+   '/convite/$code': typeof ConviteCodeRoute
+   '/eventos/$slug': typeof EventosSlugRoute
+@@ -318,8 +354,12 @@ export interface FileRouteTypes {
+     | '/'
+     | '/auth'
+     | '/cadastro'
++    | '/contato'
++    | '/faq'
+     | '/privacidade'
+     | '/redefinir-senha'
++    | '/sobre'
++    | '/termos'
+     | '/painel'
+     | '/convite/$code'
+     | '/eventos/$slug'
+@@ -350,8 +390,12 @@ export interface FileRouteTypes {
+     | '/'
+     | '/auth'
+     | '/cadastro'
++    | '/contato'
++    | '/faq'
+     | '/privacidade'
+     | '/redefinir-senha'
++    | '/sobre'
++    | '/termos'
+     | '/convite/$code'
+     | '/eventos/$slug'
+     | '/eventos'
+@@ -382,8 +426,12 @@ export interface FileRouteTypes {
+     | '/_authenticated'
+     | '/auth'
+     | '/cadastro'
++    | '/contato'
++    | '/faq'
+     | '/privacidade'
+     | '/redefinir-senha'
++    | '/sobre'
++    | '/termos'
+     | '/_authenticated/painel'
+     | '/convite/$code'
+     | '/eventos/$slug'
+@@ -416,8 +464,12 @@ export interface RootRouteChildren {
+   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+   AuthRoute: typeof AuthRoute
+   CadastroRoute: typeof CadastroRoute
++  ContatoRoute: typeof ContatoRoute
++  FaqRoute: typeof FaqRoute
+   PrivacidadeRoute: typeof PrivacidadeRoute
+   RedefinirSenhaRoute: typeof RedefinirSenhaRoute
++  SobreRoute: typeof SobreRoute
++  TermosRoute: typeof TermosRoute
+   ConviteCodeRoute: typeof ConviteCodeRoute
+   EventosSlugRoute: typeof EventosSlugRoute
+   EventosIndexRoute: typeof EventosIndexRoute
+@@ -453,6 +505,20 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof CadastroRouteImport
+       parentRoute: typeof rootRouteImport
+     }
++    '/contato': {
++      id: '/contato'
++      path: '/contato'
++      fullPath: '/contato'
++      preLoaderRoute: typeof ContatoRouteImport
++      parentRoute: typeof rootRouteImport
++    }
++    '/faq': {
++      id: '/faq'
++      path: '/faq'
++      fullPath: '/faq'
++      preLoaderRoute: typeof FaqRouteImport
++      parentRoute: typeof rootRouteImport
++    }
+     '/privacidade': {
+       id: '/privacidade'
+       path: '/privacidade'
+@@ -467,6 +533,20 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof RedefinirSenhaRouteImport
+       parentRoute: typeof rootRouteImport
+     }
++    '/sobre': {
++      id: '/sobre'
++      path: '/sobre'
++      fullPath: '/sobre'
++      preLoaderRoute: typeof SobreRouteImport
++      parentRoute: typeof rootRouteImport
++    }
++    '/termos': {
++      id: '/termos'
++      path: '/termos'
++      fullPath: '/termos'
++      preLoaderRoute: typeof TermosRouteImport
++      parentRoute: typeof rootRouteImport
++    }
+     '/_authenticated/painel': {
+       id: '/_authenticated/painel'
+       path: '/painel'
+@@ -713,8 +793,12 @@ const rootRouteChildren: RootRouteChildren = {
+   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+   AuthRoute: AuthRoute,
+   CadastroRoute: CadastroRoute,
++  ContatoRoute: ContatoRoute,
++  FaqRoute: FaqRoute,
+   PrivacidadeRoute: PrivacidadeRoute,
+   RedefinirSenhaRoute: RedefinirSenhaRoute,
++  SobreRoute: SobreRoute,
++  TermosRoute: TermosRoute,
+   ConviteCodeRoute: ConviteCodeRoute,
+   EventosSlugRoute: EventosSlugRoute,
+   EventosIndexRoute: EventosIndexRoute,
+diff --git a/src/routes/__root.tsx b/src/routes/__root.tsx
+index 4b4cdb2..7aab40d 100644
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -23,7 +23,10 @@ function NotFoundComponent() {
+   return (
+     <div className="flex min-h-screen items-center justify-center bg-background px-4">
+       <div className="max-w-md text-center">
+-        <h1 className="text-7xl font-bold text-foreground">404</h1>
++        {/* Espaço reservado para a animação da 404. */}
++        <div id="animacao-404">
++          <h1 className="text-8xl font-bold text-primary">404</h1>
++        </div>
+         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
+         <div className="mt-6">
+           <Link to="/" className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+diff --git a/src/routes/_authenticated/painel.membros.tsx b/src/routes/_authenticated/painel.membros.tsx
+index 71a67d0..17847ff 100644
+--- a/src/routes/_authenticated/painel.membros.tsx
++++ b/src/routes/_authenticated/painel.membros.tsx
+@@ -1,3 +1,7 @@
++import { ImportMembers } from "@/components/ImportMembers";
++import { hasBackend } from "@/lib/backend";
++import { demoPlanOf } from "@/lib/demo";
++import { getPlan, hasFeature } from "@/lib/plans";
+ import { createFileRoute, Link } from "@tanstack/react-router";
+ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+ import { useState } from "react";
+@@ -37,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/painel/membros")({
+ 
+ function MembersPage() {
+   const { can, isFullAccess, data: access } = useAccess();
++  const { email: me } = useAccess();
+   const qc = useQueryClient();
+   const [search, setSearch] = useState("");
+   const [statusFilter, setStatusFilter] = useState("todos");
+@@ -169,6 +174,9 @@ function MembersPage() {
+       <div className="flex flex-wrap items-center justify-between gap-4">
+         <h1 className="text-3xl text-foreground">Membros</h1>
+         <div className="flex flex-wrap gap-2">
++          {can("edit_member") && (hasBackend || hasFeature(demoPlanOf(me), "importSpreadsheet")) && (
++            <ImportMembers limit={hasBackend ? null : getPlan(demoPlanOf(me))!.limits.people} onDone={() => void qc.invalidateQueries()} />
++          )}
+           {can("edit_member") && (
+             <OptimizePhotosButton
+               paths={data.map((m) => m.photo_path).filter((p): p is string => !!p)}
+diff --git a/src/routes/_authenticated/painel.suporte.tsx b/src/routes/_authenticated/painel.suporte.tsx
+index 5c4cf34..d3cdf6b 100644
+--- a/src/routes/_authenticated/painel.suporte.tsx
++++ b/src/routes/_authenticated/painel.suporte.tsx
+@@ -1,4 +1,6 @@
+ import { useState } from "react";
++import { MessageCircle } from "lucide-react";
++import { loadSite, waLink } from "@/lib/site-config";
+ import { createFileRoute } from "@tanstack/react-router";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+@@ -31,6 +33,9 @@ function SupportPage() {
+   return (
+     <div className="space-y-4">
+       <h1 className="text-3xl">Suporte e avisos</h1>
++      {loadSite().whatsapp ? (
++        <Button asChild><a href={waLink(loadSite().whatsapp, `Olá! Sou da ${church.name} e preciso de ajuda.`)} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</a></Button>
++      ) : <p className="text-sm text-muted-foreground">O WhatsApp de suporte ainda não foi configurado.</p>}
+       <div className={box}>
+         <h2 className="text-lg">Sua assinatura · {church.name}</h2>
+         <p>{s.comp[church.id] ? "Liberada sem pagamento pela equipe." : `Valor: ${brl(Math.max(0, basePrice(church) + (adj?.value ?? 0)))} (${church.billing})`}</p>
+diff --git a/src/routes/_authenticated/painel.tsx b/src/routes/_authenticated/painel.tsx
+index 84da5e3..e0613ee 100644
+--- a/src/routes/_authenticated/painel.tsx
++++ b/src/routes/_authenticated/painel.tsx
+@@ -21,7 +21,7 @@ import {
+   Trash2,
+   DatabaseBackup,
+ } from "lucide-react";
+-import { Lock } from "lucide-react";
++import { LifeBuoy, Lock } from "lucide-react";
+ import { Button } from "@/components/ui/button";
+ import { supabase } from "@/integrations/supabase/client";
+ import { useAccess } from "@/hooks/use-access";
+@@ -133,10 +133,10 @@ function PanelLayout() {
+             <SelaivaLogo />
+           </Link>
+           <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
+-            {!ceoMode && !acting && <Link to="/painel/suporte" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Suporte e avisos</Link>}
++            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
+             {ceoMode && (
+               <>
+-                {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"]] as const).map(([h, l]) => (
++                {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
+                   <Link key={h} to="/painel/ceo" hash={h} className={`shrink-0 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                 ))}
+                 <Link to="/painel/backup" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+diff --git a/src/routes/auth.tsx b/src/routes/auth.tsx
+index 8a50836..375f061 100644
+--- a/src/routes/auth.tsx
++++ b/src/routes/auth.tsx
+@@ -1,3 +1,5 @@
++import { PasswordInput } from "@/components/PasswordInput";
++import { TURNSTILE_KEY, Turnstile } from "@/components/Turnstile";
+ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+ import { useState } from "react";
+ import { toast } from "sonner";
+@@ -37,6 +39,8 @@ function AuthPage() {
+   const [name, setName] = useState("");
+   const [email, setEmail] = useState(hasBackend ? "" : DEMO_EMAIL);
+   const [password, setPassword] = useState(hasBackend ? "" : DEMO_PASSWORD);
++  const [captcha, setCaptcha] = useState("");
++  const [attempt, setAttempt] = useState(0); // o token do Turnstile só vale uma vez
+   const [loading, setLoading] = useState(false);
+   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+   const [accepted, setAccepted] = useState(false);
+@@ -58,15 +62,16 @@ function AuthPage() {
+     }
+     setLoading(true);
+     try {
++      if (TURNSTILE_KEY && hasBackend && !captcha) throw new Error("Confirme que você não é um robô.");
+       if (mode === "in") {
+-        const { error } = await supabase.auth.signInWithPassword({ email, password });
++        const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captcha } });
+         if (error) throw error;
+         navigate({ to: next ?? '/painel' });
+       } else {
+         const { data: signed, error } = await supabase.auth.signUp({
+           email,
+           password,
+-          options: { emailRedirectTo: window.location.origin + (next ?? "/painel"), data: { full_name: name, ...privacyConsentMetadata() } },
++          options: { captchaToken: captcha, emailRedirectTo: window.location.origin + (next ?? "/painel"), data: { full_name: name, ...privacyConsentMetadata() } },
+         });
+         if (error) throw error;
+         if (signed.session && next) {
+@@ -80,6 +85,8 @@ function AuthPage() {
+         setMode("in");
+       }
+     } catch (err) {
++      setCaptcha("");
++      setAttempt((n) => n + 1);
+       const message = err instanceof Error ? err.message : "Erro ao entrar";
+       if (/email not confirmed/i.test(message)) {
+         setPendingEmail(email);
+@@ -135,7 +142,10 @@ function AuthPage() {
+           </div>
+           <div className="space-y-1.5">
+             <Label htmlFor="pw">Senha</Label>
+-            <Input id="pw" type="password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
++            <PasswordInput id="pw" meter={mode === "up"} minLength={mode === "up" ? 8 : 6} required value={password} onChange={(e) => setPassword(e.target.value)} />
++          </div>
++          <div>
++            <Turnstile key={`${mode}-${attempt}`} onToken={setCaptcha} />
+           </div>
+           {mode === "up" && <PrivacyConsent checked={accepted} onCheckedChange={setAccepted} />}
+           {mode === "in" && (
+diff --git a/src/routes/contato.tsx b/src/routes/contato.tsx
+new file mode 100644
+index 0000000..4c9232c
+--- /dev/null
++++ b/src/routes/contato.tsx
+@@ -0,0 +1,43 @@
++import { useEffect, useState } from "react";
++import { createFileRoute } from "@tanstack/react-router";
++import { PublicPage } from "@/components/public/PublicPage";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { DEFAULTS, loadSite, saveSite, slotLabel, waLink } from "@/lib/site-config";
++
++export const Route = createFileRoute("/contato")({ component: Contact });
++
++function Contact() {
++  const [site, setSite] = useState(DEFAULTS);
++  const [f, setF] = useState({ slot: "", name: "", contact: "" });
++  useEffect(() => setSite(loadSite()), []);
++  const free = site.slots.filter((s) => new Date(s) > new Date() && !site.meetings.some((m) => m.slot === s));
++  const message = `Olá! Sou ${f.name} (${f.contact}) e gostaria de uma reunião em ${f.slot ? slotLabel(f.slot) : ""}.`;
++  const ready = f.slot && f.name.trim() && f.contact.trim() && (site.whatsapp || site.email);
++  const book = () => {
++    const next = { ...loadSite(), meetings: [...loadSite().meetings, f] };
++    saveSite(next); setSite(next);
++    window.open(site.whatsapp ? waLink(site.whatsapp, message) : `mailto:${site.email}?subject=Reunião&body=${encodeURIComponent(message)}`, "_blank", "noopener");
++  };
++  return (
++    <PublicPage title="Contato">
++      <div className="flex flex-wrap gap-2">
++        {site.whatsapp && <Button asChild><a href={waLink(site.whatsapp, "Olá! Quero saber mais.")} target="_blank" rel="noreferrer">WhatsApp</a></Button>}
++        {site.email && <Button asChild variant="outline"><a href={`mailto:${site.email}`}>Mandar e-mail</a></Button>}
++      </div>
++      <h2 className="text-2xl">Agendar reunião</h2>
++      {free.length ? (
++        <div className="space-y-2">
++          <select aria-label="Horário" className="w-full rounded-md border bg-card p-2" value={f.slot} onChange={(e) => setF({ ...f, slot: e.target.value })}>
++            <option value="">Escolha um horário</option>
++            {free.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
++          </select>
++          <Input placeholder="Seu nome" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
++          <Input placeholder="Seu telefone ou e-mail" value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} />
++          <Button disabled={!ready} onClick={book}>Pedir este horário</Button>
++          <p className="text-sm text-muted-foreground">O pedido abre uma mensagem para você enviar. A reunião vale após a nossa confirmação.</p>
++        </div>
++      ) : <p className="text-muted-foreground">Nenhum horário disponível no momento.</p>}
++    </PublicPage>
++  );
++}
+diff --git a/src/routes/faq.tsx b/src/routes/faq.tsx
+new file mode 100644
+index 0000000..0520587
+--- /dev/null
++++ b/src/routes/faq.tsx
+@@ -0,0 +1,17 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { PublicPage } from "@/components/public/PublicPage";
++
++const QA = [
++  ["Existe plano gratuito?", "Sim, para até 30 pessoas, com recursos limitados e anúncios discretos."],
++  ["Posso mudar de plano?", "Sim. Ao descer de plano, seus dados não são apagados; novos cadastros ficam limitados."],
++  ["Como funciona o plano anual?", "Você paga o equivalente a 10 meses e usa 12."],
++  ["Consigo trazer meus membros?", "A partir do Essencial, por planilha CSV ou Excel. No Profissional e no Premium há migração assistida, após avaliação."],
++  ["Como peço ajuda?", "Pela central de ajuda ou pela página de contato. O canal de suporte depende do plano."],
++];
++export const Route = createFileRoute("/faq")({
++  component: () => (
++    <PublicPage title="Perguntas frequentes">
++      {QA.map(([q, a]) => <details key={q} className="rounded-xl border bg-card p-4"><summary className="font-semibold">{q}</summary><p className="mt-2">{a}</p></details>)}
++    </PublicPage>
++  ),
++});
+diff --git a/src/routes/sobre.tsx b/src/routes/sobre.tsx
+new file mode 100644
+index 0000000..85d7a31
+--- /dev/null
++++ b/src/routes/sobre.tsx
+@@ -0,0 +1,11 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { PublicPage } from "@/components/public/PublicPage";
++
++export const Route = createFileRoute("/sobre")({
++  component: () => (
++    <PublicPage title="Sobre nós">
++      <p>O Selaiva é um sistema de gestão feito para igrejas brasileiras: pessoas, departamentos, escalas, eventos e finanças no mesmo lugar.</p>
++      <p>Nosso objetivo é diminuir o trabalho administrativo para que a liderança tenha mais tempo para cuidar das pessoas.</p>
++    </PublicPage>
++  ),
++});
+diff --git a/src/routes/termos.tsx b/src/routes/termos.tsx
+new file mode 100644
+index 0000000..b8d9a3a
+--- /dev/null
++++ b/src/routes/termos.tsx
+@@ -0,0 +1,15 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { PublicPage } from "@/components/public/PublicPage";
++
++/** MINUTA: revisar com advogado antes de publicar. */
++const T = [
++  ["Serviço", "Sistema online de gestão para igrejas, contratado por plano, com os limites indicados na página de planos."],
++  ["Conta", "Quem cadastra a igreja declara ter autorização para isso e é responsável pelos acessos que criar."],
++  ["Pagamento", "Planos pagos são cobrados por mês ou por ano. Condições de cobrança e reembolso serão informadas antes da contratação."],
++  ["Dados", "A igreja é responsável pelos dados de membros que cadastra e deve ter base legal para tratá-los, conforme a LGPD."],
++  ["Suporte", "A equipe de suporte pode acessar o painel da igreja para atender um pedido, registrando o que alterou e o motivo."],
++  ["Cancelamento", "O cancelamento pode ser pedido a qualquer momento. Os dados ficam disponíveis para exportação conforme o plano."],
++];
++export const Route = createFileRoute("/termos")({
++  component: () => <PublicPage title="Termos de uso">{T.map(([h, p]) => <section key={h}><h2 className="text-xl">{h}</h2><p>{p}</p></section>)}</PublicPage>,
++});

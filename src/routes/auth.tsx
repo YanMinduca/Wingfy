@@ -1,3 +1,5 @@
+import { PasswordInput } from "@/components/PasswordInput";
+import { TURNSTILE_KEY, Turnstile } from "@/components/Turnstile";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +39,8 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState(hasBackend ? "" : DEMO_EMAIL);
   const [password, setPassword] = useState(hasBackend ? "" : DEMO_PASSWORD);
+  const [captcha, setCaptcha] = useState("");
+  const [attempt, setAttempt] = useState(0); // o token do Turnstile só vale uma vez
   const [loading, setLoading] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -58,15 +62,16 @@ function AuthPage() {
     }
     setLoading(true);
     try {
+      if (TURNSTILE_KEY && hasBackend && !captcha) throw new Error("Confirme que você não é um robô.");
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captcha } });
         if (error) throw error;
         navigate({ to: next ?? '/painel' });
       } else {
         const { data: signed, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin + (next ?? "/painel"), data: { full_name: name, ...privacyConsentMetadata() } },
+          options: { captchaToken: captcha, emailRedirectTo: window.location.origin + (next ?? "/painel"), data: { full_name: name, ...privacyConsentMetadata() } },
         });
         if (error) throw error;
         if (signed.session && next) {
@@ -80,6 +85,8 @@ function AuthPage() {
         setMode("in");
       }
     } catch (err) {
+      setCaptcha("");
+      setAttempt((n) => n + 1);
       const message = err instanceof Error ? err.message : "Erro ao entrar";
       if (/email not confirmed/i.test(message)) {
         setPendingEmail(email);
@@ -135,7 +142,10 @@ function AuthPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pw">Senha</Label>
-            <Input id="pw" type="password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="pw" meter={mode === "up"} minLength={mode === "up" ? 8 : 6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div>
+            <Turnstile key={`${mode}-${attempt}`} onToken={setCaptcha} />
           </div>
           {mode === "up" && <PrivacyConsent checked={accepted} onCheckedChange={setAccepted} />}
           {mode === "in" && (

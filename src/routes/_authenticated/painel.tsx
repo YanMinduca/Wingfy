@@ -21,7 +21,7 @@ import {
   Trash2,
   DatabaseBackup,
 } from "lucide-react";
-import { Lock } from "lucide-react";
+import { LifeBuoy, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccess } from "@/hooks/use-access";
@@ -35,6 +35,9 @@ import { Navigate, useRouterState } from "@tanstack/react-router";
 import { DemoLocked, DemoPlanBar } from "@/components/demo/DemoPlanBar";
 import { PAGE_FEATURE, demoPlanOf } from "@/lib/demo";
 import { hasFeature } from "@/lib/plans";
+import { SupportCommit } from "@/components/ceo/SupportCommit";
+import { actingId } from "@/lib/acting";
+import { churchOf, churches, load } from "@/lib/platform-demo";
 import { CEO_EMAIL } from "@/lib/ceo-demo";
 import { hasBackend } from "@/lib/backend";
 import { SelaivaLogo } from "@/components/brand/SelaivaLogo";
@@ -104,8 +107,11 @@ function PanelLayout() {
   ] as const;
 
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const ceoMode = hasBackend ? isCeo : email === CEO_EMAIL;
-  const demoPlan = hasBackend || ceoMode ? null : demoPlanOf(email);
+  const acting = !hasBackend && email === CEO_EMAIL ? actingId() : 0;
+  const ceoMode = hasBackend ? isCeo : email === CEO_EMAIL && !acting;
+  const platform = hasBackend ? null : load();
+  const demoPlan = !platform || ceoMode ? null : acting ? churches(platform).find((c) => c.id === acting)!.plan : demoPlanOf(email);
+  const latest = platform && !ceoMode && !acting ? platform.notices.find((n) => n.church === 0 || n.church === churchOf(email, platform).id) : undefined;
   const allowed = (to: string) => !demoPlan || !PAGE_FEATURE[to] || hasFeature(demoPlan, PAGE_FEATURE[to]);
 
   const hash = useRouterState({ select: (s) => s.location.hash });
@@ -127,10 +133,10 @@ function PanelLayout() {
             <SelaivaLogo />
           </Link>
           <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
-            {!ceoMode && <Link to="/painel/suporte" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Suporte e avisos</Link>}
+            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
             {ceoMode && (
               <>
-                {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"]] as const).map(([h, l]) => (
+                {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
                   <Link key={h} to="/painel/ceo" hash={h} className={`shrink-0 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
                 ))}
                 <Link to="/painel/backup" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
@@ -178,10 +184,12 @@ function PanelLayout() {
         )}
         <InstallPrompt />
         <PushPrompt />
-        {demoPlan && <DemoPlanBar planId={demoPlan} />}
+        {acting > 0 && <SupportCommit churchId={acting} />}
+        {latest && <Link to="/painel/suporte" className="mb-4 block rounded-xl border border-primary bg-primary-soft p-3 text-sm">{latest.text}</Link>}
+        {demoPlan && !acting && <DemoPlanBar planId={demoPlan} />}
         {ceoMode && path !== "/painel/ceo" && path !== "/painel/backup" ? (
           <Navigate to="/painel/ceo" replace />
-        ) : demoPlan && (!allowed(path) || path === "/painel/ceo") ? (
+        ) : demoPlan && ((!acting && !allowed(path)) || path === "/painel/ceo") ? (
           <DemoLocked planId={demoPlan} />
         ) : (
           <Outlet />

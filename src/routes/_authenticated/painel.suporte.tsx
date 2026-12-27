@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { MessageCircle } from "lucide-react";
+import { loadSite, waLink } from "@/lib/site-config";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +33,9 @@ function SupportPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-3xl">Suporte e avisos</h1>
+      {loadSite().whatsapp ? (
+        <Button asChild><a href={waLink(loadSite().whatsapp, `Olá! Sou da ${church.name} e preciso de ajuda.`)} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" />Chamar no WhatsApp</a></Button>
+      ) : <p className="text-sm text-muted-foreground">O WhatsApp de suporte ainda não foi configurado.</p>}
       <div className={box}>
         <h2 className="text-lg">Sua assinatura · {church.name}</h2>
         <p>{s.comp[church.id] ? "Liberada sem pagamento pela equipe." : `Valor: ${brl(Math.max(0, basePrice(church) + (adj?.value ?? 0)))} (${church.billing})`}</p>

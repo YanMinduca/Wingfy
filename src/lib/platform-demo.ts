@@ -12,8 +12,17 @@ export type State = {
   /** Liberação sem pagamento: mês (AAAA-MM) da última confirmação. */
   comp: Record<number, string>;
   notices: { church: number; text: string; date: string }[];
+  moves: { church: string; from: string; to: string; date: string }[];
+  leads: { name: string; church: string; phone: string; email: string; plan: string; date: string }[];
 };
-const EMPTY: State = { adjust: {}, off: {}, notes: {}, tickets: {}, entries: [], log: [], signups: [], newTickets: [], edits: {}, comp: {}, notices: [] };
+const EMPTY: State = { adjust: {}, off: {}, notes: {}, tickets: {}, entries: [], log: [], signups: [], newTickets: [], edits: {}, comp: {}, notices: [],
+  moves: [
+    { church: "Igreja Esperança", from: "essencial", to: "profissional", date: "12/11/2026" },
+    { church: "Igreja Betel", from: "gratuito", to: "essencial", date: "03/12/2026" },
+    { church: "Comunidade Restaurar", from: "premium", to: "profissional", date: "08/10/2026" },
+  ],
+  leads: [{ name: "Marcos (exemplo)", church: "Igreja Monte Sião", phone: "5500900000900", email: "marcos@exemplo.com", plan: "essencial", date: "20/12/2026" }],
+};
 const KEY = "selaiva:ceo-demo";
 
 export function load(): State {

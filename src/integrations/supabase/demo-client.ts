@@ -13,6 +13,10 @@
 type Row = any;
 type Result = { data: any; error: null | { message: string }; count?: number | null };
 
+import { actingId, track } from "@/lib/acting";
+import { CEO_EMAIL } from "@/lib/ceo-demo";
+import { churchOf, load } from "@/lib/platform-demo";
+
 export const DEMO_EMAIL = "demo@selaiva.app";
 export const DEMO_PASSWORD = "demo1234";
 const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
@@ -216,7 +220,35 @@ function buildSeed(): Record<string, Row[]> {
 }
 
 let store: Record<string, Row[]> | undefined;
-const db = () => (store ??= buildSeed());
+let storeKey = "";
+/** Cada igreja tem o seu próprio conjunto de dados, salvo neste navegador. */
+const churchKey = () => {
+  if (typeof window === "undefined") return "ssr";
+  const email = readSession()?.user.email;
+  return `selaiva:church-db:${(email === CEO_EMAIL && actingId()) || churchOf(email, load()).id}`;
+};
+function seedFor(key: string) {
+  const seed = buildSeed();
+  const mine = load().signups.find((c) => key.endsWith(`:${c.id}`));
+  if (mine) {
+    for (const t of Object.keys(seed)) if (!["user_roles", "profiles", "church_roles"].includes(t)) (seed as Record<string, Row[]>)[t] = [];
+    (seed as Record<string, Row[]>)["members"] = [{ id: "m-resp", full_name: mine.owner, status: "membro_ativo", approval_status: "aprovado" }];
+  }
+  return seed;
+}
+const db = (): Record<string, Row[]> => {
+  const key = churchKey();
+  if (!store || key !== storeKey) {
+    storeKey = key;
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(key); } catch { /* sem armazenamento */ }
+    store = saved ? (JSON.parse(saved) as Record<string, Row[]>) : seedFor(key);
+  }
+  return store;
+};
+const persist = () => {
+  try { window.localStorage.setItem(storeKey, JSON.stringify(store)); } catch { /* sem armazenamento */ }
+};
 const table = (name: string): Row[] => (db()[name] ??= []);
 
 // ───────────────────────── sessão fake ─────────────────────────
@@ -404,7 +436,15 @@ class Query implements PromiseLike<Result> {
   abortSignal() { return this; }
 
   then<A = Result, B = never>(onfulfilled?: ((v: Result) => A | PromiseLike<A>) | null, onrejected?: ((e: any) => B | PromiseLike<B>) | null) {
-    return Promise.resolve().then(() => this.run()).then(onfulfilled, onrejected);
+    return Promise.resolve().then(async () => {
+      const result = await this.run();
+      if (this.op !== "select" && !result.error) {
+        persist();
+        const changed = [result.data ?? this.payload].flat()[0] as Row | undefined;
+        track(this.op, this.name, changed);
+      }
+      return result;
+    }).then(onfulfilled, onrejected);
   }
 
   private run(): Result {
@@ -594,4 +634,5 @@ export function createDemoClient() {
 /** Só para testes: volta os dados de exemplo ao estado inicial. */
 export function resetDemoData() {
   store = undefined;
+  if (typeof window !== "undefined") Object.keys(window.localStorage).filter((k) => k.startsWith("selaiva:church-db:")).forEach((k) => window.localStorage.removeItem(k));
 }
