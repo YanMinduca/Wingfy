@@ -9,7 +9,6 @@ bt.onclick=function(){var o=dd.classList.toggle("open");bt.setAttribute("aria-ex
 var kd=function(e){if(e.key==="Escape"){dd.classList.remove("open");bt.setAttribute("aria-expanded","false")}};document.addEventListener("keydown",kd);
 /* barras */
 function fill(root){root.querySelectorAll("[data-w]").forEach(function(b){b.style.width="0";requestAnimationFrame(function(){requestAnimationFrame(function(){b.style.width=b.dataset.w+"%"})})})}
-fill(root.querySelector(".hero .card"));
 /* abas */
 var T=[
 {t:"Escalas que se confirmam sozinhas",p:"Monte a escala do mês, avise cada voluntário e acompanhe quem já confirmou presença.",h:"Confirmação por equipe",r:[["L","Louvor","8 de 9",89],["R","Recepção","5 de 7",71],["M","Mídia","3 de 3",100],["D","Diaconia","4 de 6",67]]},
@@ -57,7 +56,7 @@ function dk(){var vh=innerHeight;DK.forEach(function(o){var r=o.el.getBoundingCl
 o.sp.forEach(function(s,i){var t=Math.min(1,Math.max(0,p*(n+3)-i));s.style.color="rgb("+o.a.map(function(c,k){return Math.round(c+(o.b[k]-c)*t)}).join(",")+")"})})}
 addEventListener("scroll",dk,{passive:true});addEventListener("resize",dk);dk();
 
-/* abertura: vídeo da tumba + cartão que sai de dentro dela */
+/* abertura: vídeo da tumba + imagem que sai de dentro dela */
 (function(){
 var hero=$("hero"),vd=$("hvid"),cw=hero.querySelector(".cw"),T0=1.9,T1=4,DUR=4,base=null;
 var OP=[[1.9,.575,.62],[2.4,.55,.605],[4,.53,.615]];

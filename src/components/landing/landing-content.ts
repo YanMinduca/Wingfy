@@ -44,8 +44,8 @@ export const LANDING_CSS = `
 .lp .fim,.lp footer{--hov:#bcd8ff}
 .lp .hero .w{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:space-between;gap:28px;width:100%;padding-top:92px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
 .lp .hero .cw{position:relative;z-index:3;width:min(100%,420px);opacity:0;will-change:transform,opacity}
-.lp .hero .card{color:var(--navy);--hov:#1d4ed8;animation:none;padding:16px 16px 6px}
-.lp .hero.done .card{animation:lp-fl 6s ease-in-out infinite}
+.lp .hero .jesus{display:block;width:auto;height:auto;max-width:100%;max-height:46svh;margin:0 auto;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.lp .hero.done .jesus{animation:lp-fl 6s ease-in-out infinite}
 .lp .hero h1{font-size:clamp(36px,8.4vw,76px);line-height:1.04;letter-spacing:-.015em;font-weight:500;margin:0;color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.4)}
 .lp .hw{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .06em .14em;margin:0 -.06em -.14em}
 .lp .hw>span{display:inline-block;transform:translateY(115%);animation:lp-wr 1s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--k)*100ms + .25s)}
@@ -171,7 +171,8 @@ export const LANDING_CSS = `
 .lp .na .l{padding:10px 12px}
 .lp .na .btn{padding:13px 24px;font-size:15px}
 .lp .hero .w{display:grid;grid-template-columns:.95fr 1.05fr;align-items:center;gap:56px;padding-top:120px;padding-bottom:90px}
-.lp .hero .cw{grid-column:1;grid-row:1}
+.lp .hero .cw{grid-column:1;grid-row:1;width:100%;justify-self:center}
+.lp .hero .jesus{max-height:min(76svh,680px)}
 .lp .hero .tx{grid-column:2;grid-row:1}
 .lp .hero .shade{background:linear-gradient(270deg,rgba(24,17,9,.84) 0%,rgba(24,17,9,.46) 40%,rgba(24,17,9,.04) 70%),linear-gradient(0deg,rgba(24,17,9,.5),transparent 40%)}
 .lp .hero p.s{font-size:18px}
@@ -209,12 +210,7 @@ export const LANDING_HTML = `
       <p class="s">Escalas, eventos, finanças e visitantes no mesmo lugar, para a liderança gastar o tempo com as pessoas e não com planilhas.</p>
       <div class="cta"><a class="btn pri" href="/cadastro" data-to="/cadastro">Criar minha igreja</a><a class="btn out" href="#abas">Ver como funciona</a></div>
     </div>
-    <div class="cw"><div class="card" aria-label="Exemplo de escala">
-      <h4>Escala de domingo</h4><small>Culto das 18h · 4 equipes</small>
-      <div class="rw"><div><b>Louvor</b><small>8 de 9 confirmados</small><div class="bar"><i data-w="89"></i></div></div><span class="tg ok">pronto</span></div>
-      <div class="rw"><div><b>Recepção</b><small>5 de 7 confirmados</small><div class="bar"><i data-w="71"></i></div></div><span class="tg">2 pendentes</span></div>
-      <div class="rw"><div><b>Mídia</b><small>3 de 3 confirmados</small><div class="bar"><i data-w="100"></i></div></div><span class="tg ok">pronto</span></div>
-    </div></div>
+    <div class="cw"><img class="jesus" src="/jesus-selaiva.webp" width="930" height="960" alt="Jesus de óculos escuros mostrando o painel do Selaiva no celular"></div>
   </div>
 </section>
 
