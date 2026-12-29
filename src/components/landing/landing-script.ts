@@ -82,4 +82,12 @@ measure();frame(0);
 if(RM){vd.autoplay=false;vd.pause();finish()}else{var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){finish()})}
 })();
 
-return function(){clearTimeout(tm);L.forEach(function(e){window.removeEventListener(e[0],e[1],e[2])});document.removeEventListener("keydown",kd)}}
+// planos: o card abre e fecha suavemente (pode inverter no meio; sem animação no Reduzir Movimento)
+function abrePlano(e){var sm=e.target.closest&&e.target.closest(".pl summary");if(!sm)return;var d=sm.parentNode;if(RM||!d.animate)return;
+e.preventDefault();var de=d.offsetHeight,abrir=!d.open||d.classList.contains("fechando");if(d._a)d._a.cancel();d.classList.toggle("fechando",!abrir);
+if(abrir)d.open=true;var ate=abrir?d.offsetHeight:sm.offsetHeight+d.clientTop;d.style.overflow="hidden";
+d._a=d.animate({height:[de+"px",ate+"px"]},{duration:260,easing:"cubic-bezier(.2,.8,.2,1)"});
+d._a.onfinish=function(){if(!abrir)d.open=false;d.classList.remove("fechando");d.style.overflow="";d._a=null};
+if(abrir)d.querySelector("ul").animate({opacity:[0,1]},{duration:260})}
+root.addEventListener("click",abrePlano);
+return function(){root.removeEventListener("click",abrePlano);clearTimeout(tm);L.forEach(function(e){window.removeEventListener(e[0],e[1],e[2])});document.removeEventListener("keydown",kd)}}

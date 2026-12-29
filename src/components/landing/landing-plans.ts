@@ -91,6 +91,7 @@ export const PLANS_CSS = `
 .lp .pl summary::-webkit-details-marker{display:none}
 .lp .pl summary::after{content:"+";font-size:20px;line-height:1}
 .lp .pl details[open] summary::after{content:"−"}
+.lp .pl details.fechando summary::after{content:"+"}
 .lp .pl ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.4}
 .lp .pl li{display:flex;gap:8px;margin:6px 0}.lp .pl li.no{color:var(--mut);opacity:.75}.lp .pl em{font-size:12px}
 `;
