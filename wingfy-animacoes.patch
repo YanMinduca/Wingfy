@@ -1,0 +1,335 @@
+From 86ee476d3a1367933c9bb4adb5f886e8561d0b35 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 15:30:25 +0000
+Subject: [PATCH] =?UTF-8?q?anima=C3=A7=C3=B5es:=20toque=20com=20mola,=20et?=
+ =?UTF-8?q?apas=20do=20cadastro,=20di=C3=A1logos,=20menu=20no=20celular=20?=
+ =?UTF-8?q?e=20Reduzir=20Movimento?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/components/landing/landing-content.ts |  7 +++++--
+ src/components/landing/landing-script.ts  |  4 ++--
+ src/components/public/NotFoundScene.tsx   | 10 ++++++++--
+ src/components/signup/SignupWizard.tsx    |  9 +++++++--
+ src/components/ui/alert-dialog.tsx        |  4 ++--
+ src/components/ui/button.tsx              |  5 +++--
+ src/components/ui/dialog.tsx              |  4 ++--
+ src/routes/__root.tsx                     | 15 +++++++++++++++
+ src/routes/_authenticated/painel.tsx      | 21 ++++++++++++++-------
+ src/styles.css                            | 23 +++++++++++++++++++++++
+ 10 files changed, 81 insertions(+), 21 deletions(-)
+
+diff --git a/src/components/landing/landing-content.ts b/src/components/landing/landing-content.ts
+index 13887e7..2498efa 100644
+--- a/src/components/landing/landing-content.ts
++++ b/src/components/landing/landing-content.ts
+@@ -10,7 +10,7 @@ export const LANDING_CSS = `
+ .lp :focus-visible{outline:3px solid var(--pri2);outline-offset:3px}
+ .lp .w{max-width:1160px;margin:0 auto;padding:0 var(--pad)}
+ .lp .btn{display:inline-flex;align-items:center;gap:8px;border-radius:6px;padding:13px 24px;font-weight:600;font-size:15px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,background .2s}
+-.lp .btn:active{transform:scale(.97)}
++
+ .lp .pri{background:var(--pri);color:#fff}
+ .lp .pri:hover{background:#245438}
+ .lp .out{border-color:var(--bd);background:#fffdf7}
+@@ -186,7 +186,10 @@ export const LANDING_CSS = `
+ .lp .g3{grid-template-columns:repeat(3,1fr);gap:28px;margin-top:150px}
+ .lp .fim{padding:120px 0 110px}
+ }
+-@media(prefers-reduced-motion:reduce){.lp .mq div,.lp .card{animation:none!important}
++.lp .btn:active{transform:scale(.96);transition-duration:.15s!important}
++@media(prefers-reduced-motion:reduce){.lp .mq div,.lp .card,.lp .hero.done .jesus,.lp .hint i,.lp .tb::after{animation:none!important}
++.lp *,.lp *::before,.lp *::after{transition-duration:1ms!important;transition-delay:0ms!important;animation-duration:1ms!important;animation-delay:0ms!important}
++.lp .btn:active{transform:none}
+ }
+ `;
+ 
+diff --git a/src/components/landing/landing-script.ts b/src/components/landing/landing-script.ts
+index 7fc44ed..7fa3a01 100644
+--- a/src/components/landing/landing-script.ts
++++ b/src/components/landing/landing-script.ts
+@@ -22,7 +22,7 @@ function go(i,manual){cur=(i+T.length)%T.length;
+ var x=T[cur],c=$("vc");c.innerHTML="<h4></h4><small>Exemplo de painel</small>";c.querySelector("h4").textContent=x.h;
+ x.r.forEach(function(r){var d=document.createElement("div");d.className="rw";d.innerHTML='<div><b></b><small></small><div class="bar"><i></i></div></div><span class="tg"></span>';
+ d.querySelector("b").textContent=r[1];d.querySelector("small").textContent=r[2];d.querySelector("i").dataset.w=r[3];d.querySelector(".tg").textContent=r[3]+"%";c.append(d)});
+-fill(c);$("ct").textContent=(cur+1)+"/"+T.length;clearTimeout(tm);tm=setTimeout(function(){go(cur+1)},D)}
++fill(c);$("ct").textContent=(cur+1)+"/"+T.length;clearTimeout(tm);if(!RM)tm=setTimeout(function(){go(cur+1)},D)}
+ $("pv").onclick=function(){go(cur-1,true)};$("nx").onclick=function(){go(cur+1,true)};
+ /* depoimentos */
+ var Q=[["“Antes a escala vivia em grupo de mensagem. Agora cada voluntário confirma sozinho e a liderança enxerga tudo.”","Nome da pessoa","Cargo · Nome da igreja"],["“A inscrição do retiro, que levava semanas de planilha, ficou resolvida em poucos dias.”","Nome da pessoa","Cargo · Nome da igreja"],["“Pela primeira vez conseguimos acompanhar cada visita até ela se tornar parte da igreja.”","Nome da pessoa","Cargo · Nome da igreja"]],q=0;
+@@ -76,7 +76,7 @@ vd.addEventListener("play",function(){requestAnimationFrame(tick)});
+ vd.addEventListener("ended",finish);vd.addEventListener("error",finish);
+ addEventListener("resize",function(){measure();frame(vd.ended?DUR:vd.currentTime)});
+ measure();frame(0);
+-var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){finish()});
++if(RM){vd.autoplay=false;vd.pause();finish()}else{var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){finish()})}
+ })();
+ 
+ return function(){clearTimeout(tm);L.forEach(function(e){window.removeEventListener(e[0],e[1],e[2])});document.removeEventListener("keydown",kd)}}
+diff --git a/src/components/public/NotFoundScene.tsx b/src/components/public/NotFoundScene.tsx
+index 73b90b3..913630a 100644
+--- a/src/components/public/NotFoundScene.tsx
++++ b/src/components/public/NotFoundScene.tsx
+@@ -9,6 +9,12 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
+     const v = video.current;
+     if (!v) return;
+     if (v.ended) return setEnd(true);
++    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
++      // Reduzir Movimento: sem autoplay, mostra o quadro parado e o texto
++      v.autoplay = false;
++      v.pause();
++      return setEnd(true);
++    }
+     v.muted = true;
+     v.play()?.catch(() => setEnd(true)); // autoplay bloqueado: mostra o texto na hora
+   }, []);
+@@ -29,8 +35,8 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
+         onError={() => setEnd(true)}
+         aria-label="Jesus pastoreando, uma ovelha foge e ele dá de ombros"
+       />
+-      <div className={`text-center transition duration-500 ${end ? "opacity-100" : "invisible scale-75 opacity-0"}`}>
+-        <p className="text-8xl font-bold text-primary">404</p>
++      <div className={`text-center transition duration-300`}>
++        <p className={`text-8xl font-bold text-primary transition duration-300 ${end ? "opacity-100" : "scale-75 opacity-0"}`}>404</p>
+         <p className="mb-4 text-lg" style={{ color: "#4a3524" }}>Essa página se perdeu.</p>
+         {children}
+       </div>
+diff --git a/src/components/signup/SignupWizard.tsx b/src/components/signup/SignupWizard.tsx
+index 7d9c012..c1855a5 100644
+--- a/src/components/signup/SignupWizard.tsx
++++ b/src/components/signup/SignupWizard.tsx
+@@ -80,6 +80,7 @@ function Stepper({ current }: { current: number }) {
+ 
+ export function SignupWizard() {
+   const [step, setStep] = useState(0);
++  const [direcao, setDirecao] = useState("");
+   const [owner, setOwner] = useState<OwnerData>(emptyOwner);
+   const [church, setChurch] = useState<ChurchData>(emptyChurch);
+   const [slugTouched, setSlugTouched] = useState(false);
+@@ -139,11 +140,15 @@ export function SignupWizard() {
+         }
+       }
+     }
++    setDirecao("passo-vai");
+     setStep((s) => Math.min(s + 1, STEPS.length - 1));
++    window.scrollTo?.({ top: 0 });
+   }
+ 
+   function back() {
++    setDirecao("passo-volta");
+     setStep((s) => Math.max(s - 1, 0));
++    window.scrollTo?.({ top: 0 });
+   }
+ 
+   async function finish() {
+@@ -221,7 +226,7 @@ export function SignupWizard() {
+   if (done) {
+     return (
+       <div className="text-center" data-testid="signup-success">
+-        <CheckCircle2 className="mx-auto h-14 w-14 text-success" aria-hidden />
++        <CheckCircle2 className="pop mx-auto h-14 w-14 text-success" aria-hidden />
+         <h1 className="mt-5 text-2xl text-foreground">Igreja criada!</h1>
+         <p className="mt-2 text-sm text-muted-foreground">
+           {church.churchName} já tem um espaço no Selaiva.{" "}
+@@ -269,7 +274,7 @@ export function SignupWizard() {
+     <div>
+       <Stepper current={step} />
+ 
+-      <div className="mt-8">
++      <div className={`mt-8 overflow-x-clip ${direcao}`}>
+         {step === 0 && (
+           <section aria-labelledby="step-owner" className="space-y-4">
+             <div>
+diff --git a/src/components/ui/alert-dialog.tsx b/src/components/ui/alert-dialog.tsx
+index 072a665..33ddfd7 100644
+--- a/src/components/ui/alert-dialog.tsx
++++ b/src/components/ui/alert-dialog.tsx
+@@ -16,7 +16,7 @@ const AlertDialogOverlay = React.forwardRef<
+ >(({ className, ...props }, ref) => (
+   <AlertDialogPrimitive.Overlay
+     className={cn(
+-      "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
++      "fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+       className,
+     )}
+     {...props}
+@@ -34,7 +34,7 @@ const AlertDialogContent = React.forwardRef<
+     <AlertDialogPrimitive.Content
+       ref={ref}
+       className={cn(
+-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
++        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg origin-[calc(50%+var(--toque-x,0px))_calc(50%+var(--toque-y,0px))] translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-90 data-[state=open]:zoom-in-90 sm:rounded-lg",
+         className,
+       )}
+       {...props}
+diff --git a/src/components/ui/button.tsx b/src/components/ui/button.tsx
+index bc3bc9f..0ee0143 100644
+--- a/src/components/ui/button.tsx
++++ b/src/components/ui/button.tsx
+@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
+ import { cn } from "@/lib/utils";
+ 
+ const buttonVariants = cva(
+-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
++  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-[color,background-color,border-color,scale] duration-300 ease-[var(--mola)] active:scale-[.96] active:duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+   {
+     variants: {
+       variant: {
+@@ -40,7 +40,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+   ({ className, variant, size, asChild = false, ...props }, ref) => {
+     const Comp = asChild ? Slot : "button";
+     return (
+-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
++      <Comp
++        data-toque="" className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+     );
+   },
+ );
+diff --git a/src/components/ui/dialog.tsx b/src/components/ui/dialog.tsx
+index 8ed559e..402c873 100644
+--- a/src/components/ui/dialog.tsx
++++ b/src/components/ui/dialog.tsx
+@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
+   <DialogPrimitive.Overlay
+     ref={ref}
+     className={cn(
+-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
++      "fixed inset-0 z-50 bg-black/45  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+       className,
+     )}
+     {...props}
+@@ -38,7 +38,7 @@ const DialogContent = React.forwardRef<
+     <DialogPrimitive.Content
+       ref={ref}
+       className={cn(
+-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
++        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg origin-[calc(50%+var(--toque-x,0px))_calc(50%+var(--toque-y,0px))] translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-90 data-[state=open]:zoom-in-90 sm:rounded-lg",
+         className,
+       )}
+       {...props}
+diff --git a/src/routes/__root.tsx b/src/routes/__root.tsx
+index b4ab327..83efbe7 100644
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -145,7 +145,22 @@ function RootComponent() {
+   return (
+     <QueryClientProvider client={queryClient}>
+       <Outlet />
++      <OrigemDoToque />
+       <Toaster />
+     </QueryClientProvider>
+   );
+ }
++
++/** Guarda onde foi o último toque, para os diálogos nascerem dali. */
++function OrigemDoToque() {
++  useEffect(() => {
++    const guarda = (e: PointerEvent) => {
++      const st = document.documentElement.style;
++      st.setProperty("--toque-x", `${e.clientX - window.innerWidth / 2}px`);
++      st.setProperty("--toque-y", `${e.clientY - window.innerHeight / 2}px`);
++    };
++    window.addEventListener("pointerdown", guarda, true);
++    return () => window.removeEventListener("pointerdown", guarda, true);
++  }, []);
++  return null;
++}
+diff --git a/src/routes/_authenticated/painel.tsx b/src/routes/_authenticated/painel.tsx
+index e0613ee..23fd61a 100644
+--- a/src/routes/_authenticated/painel.tsx
++++ b/src/routes/_authenticated/painel.tsx
+@@ -1,5 +1,5 @@
+ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+-import { useEffect } from "react";
++import { useEffect, useState } from "react";
+ import { useQuery, useQueryClient } from "@tanstack/react-query";
+ import {
+   LayoutDashboard,
+@@ -116,6 +116,10 @@ function PanelLayout() {
+ 
+   const hash = useRouterState({ select: (s) => s.location.hash });
+ 
++  // No celular o menu mostra 3 itens e o resto fica em "Mais"
++  const [mais, setMais] = useState(false);
++  useEffect(() => setMais(false), [path, hash]);
++
+   async function signOut() {
+     await qc.cancelQueries();
+     // Antes de sair: este aparelho deixa de receber os avisos desta conta
+@@ -132,14 +136,14 @@ function PanelLayout() {
+           <Link to="/painel" className="font-display text-lg font-extrabold text-foreground">
+             <SelaivaLogo />
+           </Link>
+-          <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
+-            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
++          <nav className={`mt-6 grid grid-cols-4 gap-1 md:flex md:flex-col ${mais ? "" : "max-md:[&>a:nth-of-type(n+4)]:hidden"}`}>
++            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
+             {ceoMode && (
+               <>
+                 {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
+-                  <Link key={h} to="/painel/ceo" hash={h} className={`shrink-0 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
++                  <Link key={h} to="/painel/ceo" hash={h} className={`min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                 ))}
+-                <Link to="/painel/backup" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
++                <Link to="/painel/backup" className="min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+               </>
+             )}
+             {items
+@@ -149,16 +153,19 @@ function PanelLayout() {
+                   key={to}
+                   to={to}
+                   activeOptions={{ exact: true }}
+-                  className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
++                  className="flex min-w-0 max-md:min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                   activeProps={{
+                     className: "bg-sidebar-accent text-sidebar-accent-foreground font-semibold",
+                   }}
+                 >
+-                  <Icon className="h-4 w-4" />
++                  <Icon className="h-4 w-4 max-md:hidden" />
+                   {label}
+                   {!allowed(to) && <Lock className="ml-auto h-3 w-3 shrink-0 opacity-40" aria-label="Não incluído no plano" />}
+                 </Link>
+               ))}
++            <button type="button" data-toque="" aria-expanded={mais} onClick={() => setMais((m) => !m)} className="order-none rounded-lg px-2 text-sm text-muted-foreground md:hidden">
++              {mais ? "Menos" : "Mais"}
++            </button>
+           </nav>
+           <div className="mt-auto hidden space-y-3 pt-6 text-sm md:block">
+             <div>
+diff --git a/src/styles.css b/src/styles.css
+index 61ccf0e..8d1dfed 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -160,3 +160,26 @@
+ @layer base {
+   h1, h2, h3 { font-weight: 600; }
+ }
++
++/* Movimento: 150 a 400 ms, mola no toque e Reduzir Movimento */
++:root { --mola: cubic-bezier(.34,1.56,.64,1); --sai: cubic-bezier(.2,.8,.2,1); }
++button, [data-toque] { -webkit-tap-highlight-color: transparent; }
++@media (pointer: coarse) {
++  button[data-toque], a[data-toque] { min-height: 44px; }
++  button[data-toque].w-9 { min-width: 44px; }
++}
++@keyframes passo-vai { from { opacity: 0; transform: translateX(24px); } }
++@keyframes passo-volta { from { opacity: 0; transform: translateX(-24px); } }
++@keyframes pop { from { opacity: 0; transform: scale(.6); } }
++.passo-vai > section { animation: passo-vai 320ms var(--sai); }
++.passo-volta > section { animation: passo-volta 320ms var(--sai); }
++.pop { animation: pop 320ms var(--mola); }
++@media (prefers-reduced-motion: reduce) {
++  *, *::before, *::after {
++    animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
++    transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
++  }
++  /* indicadores de carregamento continuam girando */
++  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
++  [data-toque]:active { scale: 1 !important; }
++}
+-- 
+2.43.0
+

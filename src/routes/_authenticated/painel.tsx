@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -116,6 +116,10 @@ function PanelLayout() {
 
   const hash = useRouterState({ select: (s) => s.location.hash });
 
+  // No celular o menu mostra 3 itens e o resto fica em "Mais"
+  const [mais, setMais] = useState(false);
+  useEffect(() => setMais(false), [path, hash]);
+
   async function signOut() {
     await qc.cancelQueries();
     // Antes de sair: este aparelho deixa de receber os avisos desta conta
@@ -132,14 +136,14 @@ function PanelLayout() {
           <Link to="/painel" className="font-display text-lg font-extrabold text-foreground">
             <SelaivaLogo />
           </Link>
-          <nav className="mt-6 flex gap-1 overflow-x-auto md:flex-col">
-            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
+          <nav className={`mt-6 grid grid-cols-4 gap-1 md:flex md:flex-col ${mais ? "" : "max-md:[&>a:nth-of-type(n+4)]:hidden"}`}>
+            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
             {ceoMode && (
               <>
                 {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
-                  <Link key={h} to="/painel/ceo" hash={h} className={`shrink-0 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                  <Link key={h} to="/painel/ceo" hash={h} className={`min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
                 ))}
-                <Link to="/painel/backup" className="shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+                <Link to="/painel/backup" className="min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
               </>
             )}
             {items
@@ -149,16 +153,19 @@ function PanelLayout() {
                   key={to}
                   to={to}
                   activeOptions={{ exact: true }}
-                  className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                  className="flex min-w-0 max-md:min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
                   activeProps={{
                     className: "bg-sidebar-accent text-sidebar-accent-foreground font-semibold",
                   }}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 max-md:hidden" />
                   {label}
                   {!allowed(to) && <Lock className="ml-auto h-3 w-3 shrink-0 opacity-40" aria-label="Não incluído no plano" />}
                 </Link>
               ))}
+            <button type="button" data-toque="" aria-expanded={mais} onClick={() => setMais((m) => !m)} className="order-none rounded-lg px-2 text-sm text-muted-foreground md:hidden">
+              {mais ? "Menos" : "Mais"}
+            </button>
           </nav>
           <div className="mt-auto hidden space-y-3 pt-6 text-sm md:block">
             <div>

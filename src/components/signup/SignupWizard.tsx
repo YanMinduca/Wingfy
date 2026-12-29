@@ -80,6 +80,7 @@ function Stepper({ current }: { current: number }) {
 
 export function SignupWizard() {
   const [step, setStep] = useState(0);
+  const [direcao, setDirecao] = useState("");
   const [owner, setOwner] = useState<OwnerData>(emptyOwner);
   const [church, setChurch] = useState<ChurchData>(emptyChurch);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -139,11 +140,15 @@ export function SignupWizard() {
         }
       }
     }
+    setDirecao("passo-vai");
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    window.scrollTo?.({ top: 0 });
   }
 
   function back() {
+    setDirecao("passo-volta");
     setStep((s) => Math.max(s - 1, 0));
+    window.scrollTo?.({ top: 0 });
   }
 
   async function finish() {
@@ -221,7 +226,7 @@ export function SignupWizard() {
   if (done) {
     return (
       <div className="text-center" data-testid="signup-success">
-        <CheckCircle2 className="mx-auto h-14 w-14 text-success" aria-hidden />
+        <CheckCircle2 className="pop mx-auto h-14 w-14 text-success" aria-hidden />
         <h1 className="mt-5 text-2xl text-foreground">Igreja criada!</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {church.churchName} já tem um espaço no Selaiva.{" "}
@@ -269,7 +274,7 @@ export function SignupWizard() {
     <div>
       <Stepper current={step} />
 
-      <div className="mt-8">
+      <div className={`mt-8 overflow-x-clip ${direcao}`}>
         {step === 0 && (
           <section aria-labelledby="step-owner" className="space-y-4">
             <div>

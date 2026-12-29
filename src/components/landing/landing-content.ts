@@ -10,7 +10,7 @@ export const LANDING_CSS = `
 .lp :focus-visible{outline:3px solid var(--pri2);outline-offset:3px}
 .lp .w{max-width:1160px;margin:0 auto;padding:0 var(--pad)}
 .lp .btn{display:inline-flex;align-items:center;gap:8px;border-radius:6px;padding:13px 24px;font-weight:600;font-size:15px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,background .2s}
-.lp .btn:active{transform:scale(.97)}
+
 .lp .pri{background:var(--pri);color:#fff}
 .lp .pri:hover{background:#245438}
 .lp .out{border-color:var(--bd);background:#fffdf7}
@@ -43,6 +43,10 @@ export const LANDING_CSS = `
 .lp .shade{z-index:1;background:linear-gradient(180deg,rgba(24,17,9,.8) 0%,rgba(24,17,9,.42) 36%,rgba(24,17,9,.08) 60%,rgba(24,17,9,.5) 100%)}
 .lp .fim,.lp footer{--hov:#bcd8ff}
 .lp .hero .w{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:space-between;gap:28px;width:100%;padding-top:92px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.lp .hero .sk{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(100deg,#1b140c 30%,#3a2e1e 50%,#1b140c 70%) 0 0/250% 100%;animation:lp-sk 1.4s linear infinite;transition:opacity .3s,visibility .3s}
+.lp .hero.pronto .sk{opacity:0;visibility:hidden;animation:none}
+@keyframes lp-sk{from{background-position:100% 0}to{background-position:-50% 0}}
+@media(prefers-reduced-motion:reduce){.lp .hero .sk{animation:none!important}}
 .lp .hero .cw{position:relative;z-index:3;width:min(100%,420px);opacity:0;will-change:transform,opacity}
 .lp .hero .jesus{display:block;width:auto;height:auto;max-width:100%;max-height:46svh;margin:0 auto;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
 .lp .hero.done .jesus{animation:lp-fl 6s ease-in-out infinite}
@@ -186,7 +190,10 @@ export const LANDING_CSS = `
 .lp .g3{grid-template-columns:repeat(3,1fr);gap:28px;margin-top:150px}
 .lp .fim{padding:120px 0 110px}
 }
-@media(prefers-reduced-motion:reduce){.lp .mq div,.lp .card{animation:none!important}
+.lp .btn:active{transform:scale(.96);transition-duration:.15s!important}
+@media(prefers-reduced-motion:reduce){.lp .mq div,.lp .card,.lp .hero.done .jesus,.lp .hint i,.lp .tb::after{animation:none!important}
+.lp *,.lp *::before,.lp *::after{transition-duration:1ms!important;transition-delay:0ms!important;animation-duration:1ms!important;animation-delay:0ms!important}
+.lp .btn:active{transform:none}
 }
 `;
 
@@ -202,7 +209,7 @@ export const LANDING_HTML = `
 </div></header>
 
 <section class="hero" id="hero">
-  <video class="hvid" id="hvid" muted playsinline preload="auto" aria-hidden="true" poster="/tumba-poster.jpg" src="/tumba.mp4"></video>
+  <video class="hvid" id="hvid" muted playsinline preload="auto" aria-hidden="true" poster="/tumba-poster.jpg" src="/tumba.mp4"></video><div class="sk" aria-hidden="true"></div>
   <div class="shade"></div>
   <div class="w">
     <div class="tx">

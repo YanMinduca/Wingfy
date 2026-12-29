@@ -145,7 +145,22 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <OrigemDoToque />
       <Toaster />
     </QueryClientProvider>
   );
+}
+
+/** Guarda onde foi o último toque, para os diálogos nascerem dali. */
+function OrigemDoToque() {
+  useEffect(() => {
+    const guarda = (e: PointerEvent) => {
+      const st = document.documentElement.style;
+      st.setProperty("--toque-x", `${e.clientX - window.innerWidth / 2}px`);
+      st.setProperty("--toque-y", `${e.clientY - window.innerHeight / 2}px`);
+    };
+    window.addEventListener("pointerdown", guarda, true);
+    return () => window.removeEventListener("pointerdown", guarda, true);
+  }, []);
+  return null;
 }

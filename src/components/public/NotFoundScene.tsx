@@ -9,6 +9,12 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
     const v = video.current;
     if (!v) return;
     if (v.ended) return setEnd(true);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      // Reduzir Movimento: sem autoplay, mostra o quadro parado e o texto
+      v.autoplay = false;
+      v.pause();
+      return setEnd(true);
+    }
     v.muted = true;
     v.play()?.catch(() => setEnd(true)); // autoplay bloqueado: mostra o texto na hora
   }, []);
@@ -29,8 +35,8 @@ export function NotFoundScene({ children }: { children: React.ReactNode }) {
         onError={() => setEnd(true)}
         aria-label="Jesus pastoreando, uma ovelha foge e ele dá de ombros"
       />
-      <div className={`text-center transition duration-500 ${end ? "opacity-100" : "invisible scale-75 opacity-0"}`}>
-        <p className="text-8xl font-bold text-primary">404</p>
+      <div className={`text-center transition duration-300`}>
+        <p className={`text-8xl font-bold text-primary transition duration-300 ${end ? "opacity-100" : "scale-75 opacity-0"}`}>404</p>
         <p className="mb-4 text-lg" style={{ color: "#4a3524" }}>Essa página se perdeu.</p>
         {children}
       </div>

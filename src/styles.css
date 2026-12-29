@@ -160,3 +160,26 @@
 @layer base {
   h1, h2, h3 { font-weight: 600; }
 }
+
+/* Movimento: 150 a 400 ms, mola no toque e Reduzir Movimento */
+:root { --mola: cubic-bezier(.34,1.56,.64,1); --sai: cubic-bezier(.2,.8,.2,1); }
+button, [data-toque] { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  button[data-toque], a[data-toque] { min-height: 44px; }
+  button[data-toque].w-9 { min-width: 44px; }
+}
+@keyframes passo-vai { from { opacity: 0; transform: translateX(24px); } }
+@keyframes passo-volta { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+.passo-vai > section { animation: passo-vai 320ms var(--sai); }
+.passo-volta > section { animation: passo-volta 320ms var(--sai); }
+.pop { animation: pop 320ms var(--mola); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+  }
+  /* indicadores de carregamento continuam girando */
+  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+  [data-toque]:active { scale: 1 !important; }
+}

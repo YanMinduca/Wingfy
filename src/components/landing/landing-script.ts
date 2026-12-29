@@ -22,7 +22,7 @@ function go(i,manual){cur=(i+T.length)%T.length;
 var x=T[cur],c=$("vc");c.innerHTML="<h4></h4><small>Exemplo de painel</small>";c.querySelector("h4").textContent=x.h;
 x.r.forEach(function(r){var d=document.createElement("div");d.className="rw";d.innerHTML='<div><b></b><small></small><div class="bar"><i></i></div></div><span class="tg"></span>';
 d.querySelector("b").textContent=r[1];d.querySelector("small").textContent=r[2];d.querySelector("i").dataset.w=r[3];d.querySelector(".tg").textContent=r[3]+"%";c.append(d)});
-fill(c);$("ct").textContent=(cur+1)+"/"+T.length;clearTimeout(tm);tm=setTimeout(function(){go(cur+1)},D)}
+fill(c);$("ct").textContent=(cur+1)+"/"+T.length;clearTimeout(tm);if(!RM)tm=setTimeout(function(){go(cur+1)},D)}
 $("pv").onclick=function(){go(cur-1,true)};$("nx").onclick=function(){go(cur+1,true)};
 /* depoimentos */
 var Q=[["“Antes a escala vivia em grupo de mensagem. Agora cada voluntário confirma sozinho e a liderança enxerga tudo.”","Nome da pessoa","Cargo · Nome da igreja"],["“A inscrição do retiro, que levava semanas de planilha, ficou resolvida em poucos dias.”","Nome da pessoa","Cargo · Nome da igreja"],["“Pela primeira vez conseguimos acompanhar cada visita até ela se tornar parte da igreja.”","Nome da pessoa","Cargo · Nome da igreja"]],q=0;
@@ -70,13 +70,16 @@ function frame(t){
  var px=ox+c[0]*1280*sc,py=oy+c[1]*720*sc,e=ez(cl((t-T0)/(T1-T0)));
  cw.style.opacity=cl(e*6);
  cw.style.transform="translate3d("+((px-base.x)*(1-e)).toFixed(1)+"px,"+((py-base.y)*(1-e)).toFixed(1)+"px,0) scale("+(.07+.93*e).toFixed(3)+") perspective(1100px) rotateX("+((1-e)*58).toFixed(1)+"deg)"}
-function finish(){frame(DUR);hero.classList.add("done");cw.style.opacity=1;cw.style.transform="none"}
+function finish(){hero.classList.add("pronto");frame(DUR);hero.classList.add("done");cw.style.opacity=1;cw.style.transform="none"}
 function tick(){frame(vd.currentTime);if(!vd.ended&&!vd.paused)requestAnimationFrame(tick)}
+// skeleton até o vídeo começar a tocar; se falhar ou demorar 8 s, mostra o pôster
+function pronto(){hero.classList.add("pronto")}
+vd.addEventListener("playing",pronto);setTimeout(pronto,8000);
 vd.addEventListener("play",function(){requestAnimationFrame(tick)});
 vd.addEventListener("ended",finish);vd.addEventListener("error",finish);
 addEventListener("resize",function(){measure();frame(vd.ended?DUR:vd.currentTime)});
 measure();frame(0);
-var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){finish()});
+if(RM){vd.autoplay=false;vd.pause();finish()}else{var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){finish()})}
 })();
 
 return function(){clearTimeout(tm);L.forEach(function(e){window.removeEventListener(e[0],e[1],e[2])});document.removeEventListener("keydown",kd)}}
