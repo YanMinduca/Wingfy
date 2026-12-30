@@ -11,10 +11,12 @@ import type { Database } from "@/integrations/supabase/types";
 type EventRow = Database["public"]["Functions"]["public_events"]["Returns"][number];
 
 export function usePublicEvents() {
+  // ?igreja=<slug> é o link público de cada igreja; sem ele, vale a igreja da conta logada.
+  const church = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("igreja");
   return useQuery({
-    queryKey: ["public-events"],
+    queryKey: ["public-events", church],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("public_events");
+      const { data, error } = await supabase.rpc("public_events", church ? { _church: church } : {});
       if (error) throw error;
       return data ?? [];
     },

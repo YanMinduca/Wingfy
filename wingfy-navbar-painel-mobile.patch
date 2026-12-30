@@ -1,0 +1,189 @@
+From 1a01db1c6885f3ac172e368771032dd0b55c454e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 14:24:07 +0000
+Subject: [PATCH] =?UTF-8?q?Termos/privacidade=20s=C3=B3=20no=20rodap=C3=A9?=
+ =?UTF-8?q?,=20transi=C3=A7=C3=A3o=20suave=20no=20painel=20e=20menu=20com?=
+ =?UTF-8?q?=20rolagem=20no=20celular?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/components/ceo/CeoPanel.tsx           |  2 +-
+ src/components/demo/DemoPlanBar.tsx       |  2 +-
+ src/components/landing/Landing.tsx        |  2 +-
+ src/components/landing/landing-content.ts |  2 +-
+ src/components/public/PublicPage.tsx      |  7 +++---
+ src/routes/_authenticated/painel.tsx      | 30 ++++++++++++++---------
+ src/styles.css                            |  8 ++++++
+ 7 files changed, 34 insertions(+), 19 deletions(-)
+
+diff --git a/src/components/ceo/CeoPanel.tsx b/src/components/ceo/CeoPanel.tsx
+index 2df5b06..a2e2ab3 100644
+--- a/src/components/ceo/CeoPanel.tsx
++++ b/src/components/ceo/CeoPanel.tsx
+@@ -286,7 +286,7 @@ export function CeoPanel() {
+   const section = TITLES[hash] ? hash : "geral";
+   const ctx = useCeoState();
+   return (
+-    <div className="space-y-4">
++    <div key={section} className="pagina space-y-4">
+       <div><h1 className="text-3xl">{TITLES[section]}</h1><p className="text-sm text-muted-foreground">Dados fictícios de demonstração.</p></div>
+       {section === "geral" && <Overview {...ctx} />}
+       {section === "igrejas" && <Churches {...ctx} />}
+diff --git a/src/components/demo/DemoPlanBar.tsx b/src/components/demo/DemoPlanBar.tsx
+index 54a5ebf..cc7e444 100644
+--- a/src/components/demo/DemoPlanBar.tsx
++++ b/src/components/demo/DemoPlanBar.tsx
+@@ -12,7 +12,7 @@ export function DemoPlanBar({ planId }: { planId: PlanId }) {
+         <p className="text-muted-foreground">Pessoas (consumo ilustrativo): {used} de {limit}</p>
+         <progress className="mt-2 h-2 w-full" value={used} max={limit} />
+         {usageStatus(planId, "people", used) === "perto" && <p className="mt-1 text-destructive">Você está perto do limite.</p>}
+-        <p className="mt-2 text-muted-foreground">Inclui: {plan.features.join(" · ")}</p>
++        <p className="mt-2 text-muted-foreground max-md:hidden">Inclui: {plan.features.join(" · ")}</p>
+       </div>
+       {!hasFeature(planId, "noAds") && (
+         <div className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Espaço de anúncio (demonstração)</div>
+diff --git a/src/components/landing/Landing.tsx b/src/components/landing/Landing.tsx
+index 8b2caa2..d3e9549 100644
+--- a/src/components/landing/Landing.tsx
++++ b/src/components/landing/Landing.tsx
+@@ -20,7 +20,7 @@ export function Landing() {
+     const socials = ([["Instagram", site.instagram], ["TikTok", site.tiktok], ["WhatsApp", site.whatsapp && waLink(site.whatsapp, "Olá!")]] as const)
+       .filter(([, url]) => url && /^https:\/\//.test(url))
+       .map(([name, url]) => `<a href="${url.replace(/"/g, "%22")}" target="_blank" rel="noreferrer">${name}</a>`);
+-    const links = [["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]].map(([h, n]) => `<a href="${h}">${n}</a>`);
++    const links = [["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"]].map(([h, n]) => `<a href="${h}">${n}</a>`);
+     root.innerHTML = HTML.replace("</nav>", `${links.join("")}</nav><details class="mm"><summary>Menu</summary><div><a href="#planos">Planos</a>${links.join("")}</div></details>`).replace("</footer>", `<div class="w" style="display:flex;flex-wrap:wrap;gap:18px;padding-block:14px">${[...links, ...socials].join("")}</div></footer>`);
+     const stop = initLanding(root);
+     const onClick = (e: MouseEvent) => {
+diff --git a/src/components/landing/landing-content.ts b/src/components/landing/landing-content.ts
+index bc90992..d4d10b8 100644
+--- a/src/components/landing/landing-content.ts
++++ b/src/components/landing/landing-content.ts
+@@ -262,7 +262,7 @@ export const LANDING_HTML = `
+ <footer><div class="w">
+   <div><a class="logo" href="/" data-to="/" aria-label="Selaiva"><img src="/selaiva-logo.png" alt="Selaiva"></a><p style="margin:10px 0 0;max-width:26ch">Administração de igrejas, sem complicação.</p></div>
+   <div><b>Produto</b><a href="#abas">Recursos</a><a href="#planos">Planos</a><a href="/auth" data-to="/auth">Entrar</a></div>
+-  <div><b>Legal</b><a href="/privacidade" data-to="/privacidade">Privacidade</a></div>
++  <div><b>Legal</b><a href="/termos" data-to="/termos">Termos</a><a href="/privacidade" data-to="/privacidade">Privacidade</a></div>
+   <div style="align-self:end">© 2026 Selaiva</div>
+ </div></footer>
+ `;
+diff --git a/src/components/public/PublicPage.tsx b/src/components/public/PublicPage.tsx
+index 9234ddf..3dfe259 100644
+--- a/src/components/public/PublicPage.tsx
++++ b/src/components/public/PublicPage.tsx
+@@ -1,7 +1,8 @@
+ import type { ReactNode } from "react";
+ 
+-const LINKS = [["/#planos", "Planos"], ["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]];
+-const Links = () => <>{LINKS.map(([h, l]) => <a key={h} href={h} className="hover:underline">{l}</a>)}</>;
++const LINKS = [["/#planos", "Planos"], ["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"]];
++const LEGAL = [["/termos", "Termos"], ["/privacidade", "Privacidade"]];
++const Links = ({ items = LINKS }) => <>{items.map(([h, l]) => <a key={h} href={h} className="hover:underline">{l}</a>)}</>;
+ 
+ export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
+   return (
+@@ -18,7 +19,7 @@ export function PublicPage({ title, children }: { title: string; children: React
+         </div>
+       </header>
+       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 text-lg leading-relaxed [&_details]:shadow-sm [&_section]:rounded-xl [&_section]:border [&_section]:bg-card [&_section]:p-5 [&_section]:shadow-sm [&>p]:rounded-xl [&>p]:border [&>p]:bg-card [&>p]:p-5">{children}</main>
+-      <footer className="flex flex-wrap justify-center gap-5 border-t p-6 text-sm text-muted-foreground"><Links /></footer>
++      <footer className="flex flex-wrap justify-center gap-5 border-t p-6 text-sm text-muted-foreground"><Links items={[...LINKS, ...LEGAL]} /></footer>
+     </div>
+   );
+ }
+diff --git a/src/routes/_authenticated/painel.tsx b/src/routes/_authenticated/painel.tsx
+index 23fd61a..e93c5e0 100644
+--- a/src/routes/_authenticated/painel.tsx
++++ b/src/routes/_authenticated/painel.tsx
+@@ -1,5 +1,5 @@
+ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+-import { useEffect, useState } from "react";
++import { useEffect, useRef } from "react";
+ import { useQuery, useQueryClient } from "@tanstack/react-query";
+ import {
+   LayoutDashboard,
+@@ -116,9 +116,16 @@ function PanelLayout() {
+ 
+   const hash = useRouterState({ select: (s) => s.location.hash });
+ 
+-  // No celular o menu mostra 3 itens e o resto fica em "Mais"
+-  const [mais, setMais] = useState(false);
+-  useEffect(() => setMais(false), [path, hash]);
++  // Troca a animação só quando a tela nova já carregou
++  const page = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
++
++  // No celular o menu rola para o lado: mantém o item aberto à vista
++  const menu = useRef<HTMLElement>(null);
++  useEffect(() => {
++    const nav = menu.current;
++    const item = nav?.querySelector<HTMLElement>('[data-ativo="true"]') ?? nav?.querySelector<HTMLElement>('a[data-status="active"]');
++    if (nav && item) nav.scrollTo?.({ left: item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2 });
++  }, [path, hash, ceoMode, shiftDepts.data]);
+ 
+   async function signOut() {
+     await qc.cancelQueries();
+@@ -136,14 +143,14 @@ function PanelLayout() {
+           <Link to="/painel" className="font-display text-lg font-extrabold text-foreground">
+             <SelaivaLogo />
+           </Link>
+-          <nav className={`mt-6 grid grid-cols-4 gap-1 md:flex md:flex-col ${mais ? "" : "max-md:[&>a:nth-of-type(n+4)]:hidden"}`}>
+-            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
++          <nav ref={menu} aria-label="Painel" className="relative mt-4 flex gap-1 max-md:-mx-5 max-md:overflow-x-auto max-md:scroll-smooth max-md:px-5 max-md:[scrollbar-width:none] max-md:[&>a]:shrink-0 max-md:[&>a]:whitespace-nowrap max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:flex-col">
++            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4 max-md:hidden" />Suporte e avisos</Link>}
+             {ceoMode && (
+               <>
+                 {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
+-                  <Link key={h} to="/painel/ceo" hash={h} className={`min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
++                  <Link key={h} to="/painel/ceo" hash={h} data-ativo={path === "/painel/ceo" && (hash || "geral") === h} className={`flex items-center transition-colors min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                 ))}
+-                <Link to="/painel/backup" className="min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
++                <Link to="/painel/backup" className="flex items-center min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+               </>
+             )}
+             {items
+@@ -163,9 +170,6 @@ function PanelLayout() {
+                   {!allowed(to) && <Lock className="ml-auto h-3 w-3 shrink-0 opacity-40" aria-label="Não incluído no plano" />}
+                 </Link>
+               ))}
+-            <button type="button" data-toque="" aria-expanded={mais} onClick={() => setMais((m) => !m)} className="order-none rounded-lg px-2 text-sm text-muted-foreground md:hidden">
+-              {mais ? "Menos" : "Mais"}
+-            </button>
+           </nav>
+           <div className="mt-auto hidden space-y-3 pt-6 text-sm md:block">
+             <div>
+@@ -199,7 +203,9 @@ function PanelLayout() {
+         ) : demoPlan && ((!acting && !allowed(path)) || path === "/painel/ceo") ? (
+           <DemoLocked planId={demoPlan} />
+         ) : (
+-          <Outlet />
++          <div key={page} className="pagina">
++            <Outlet />
++          </div>
+         )}
+         <button
+           onClick={signOut}
+diff --git a/src/styles.css b/src/styles.css
+index 8d1dfed..b84e3e8 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -174,6 +174,14 @@ button, [data-toque] { -webkit-tap-highlight-color: transparent; }
+ .passo-vai > section { animation: passo-vai 320ms var(--sai); }
+ .passo-volta > section { animation: passo-volta 320ms var(--sai); }
+ .pop { animation: pop 320ms var(--mola); }
++/* Troca de tela no painel: surge suave. "backwards" não deixa transform preso (diálogos fixos seguem certos). */
++@keyframes pagina { from { opacity: 0; transform: translateY(6px); } }
++.pagina { animation: pagina 280ms var(--sai) backwards; }
++/* No celular as abas ficam em uma linha só e rolam para o lado. */
++@media (max-width: 767px) {
++  .pagina [role="tablist"] { display: flex; flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; height: auto; overflow-x: auto; scrollbar-width: none; }
++  .pagina [role="tablist"] > * { flex: none; }
++}
+ @media (prefers-reduced-motion: reduce) {
+   *, *::before, *::after {
+     animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+-- 
+2.43.0
+

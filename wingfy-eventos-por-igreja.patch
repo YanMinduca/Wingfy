@@ -1,0 +1,32 @@
+diff --git a/src/components/events/EventsList.tsx b/src/components/events/EventsList.tsx
+index b5563f8..14adae1 100644
+--- a/src/components/events/EventsList.tsx
++++ b/src/components/events/EventsList.tsx
+@@ -11,10 +11,12 @@ import type { Database } from "@/integrations/supabase/types";
+ type EventRow = Database["public"]["Functions"]["public_events"]["Returns"][number];
+ 
+ export function usePublicEvents() {
++  // ?igreja=<slug> é o link público de cada igreja; sem ele, vale a igreja da conta logada.
++  const church = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("igreja");
+   return useQuery({
+-    queryKey: ["public-events"],
++    queryKey: ["public-events", church],
+     queryFn: async () => {
+-      const { data, error } = await supabase.rpc("public_events");
++      const { data, error } = await supabase.rpc("public_events", church ? { _church: church } : {});
+       if (error) throw error;
+       return data ?? [];
+     },
+diff --git a/src/integrations/supabase/types.ts b/src/integrations/supabase/types.ts
+index 96fe402..31193c4 100644
+--- a/src/integrations/supabase/types.ts
++++ b/src/integrations/supabase/types.ts
+@@ -1337,7 +1337,7 @@ export type Database = {
+       is_valid_cpf: { Args: { _cpf: string }; Returns: boolean }
+       public_event: { Args: { _slug: string }; Returns: Json }
+       public_events: {
+-        Args: never
++        Args: { _church?: string }
+         Returns: {
+           audience: string
+           description: string | null

@@ -1337,7 +1337,7 @@ export type Database = {
       is_valid_cpf: { Args: { _cpf: string }; Returns: boolean }
       public_event: { Args: { _slug: string }; Returns: Json }
       public_events: {
-        Args: never
+        Args: { _church?: string }
         Returns: {
           audience: string
           description: string | null
