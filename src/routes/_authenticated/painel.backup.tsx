@@ -34,7 +34,8 @@ const PHASE: Record<BackupProgress["phase"], string> = {
 };
 
 function BackupPage() {
-  const { isFullAccess, isLoading } = useAccess();
+  const { isFullAccess: full, roles, isLoading } = useAccess();
+  const isFullAccess = full || roles.includes("admin");
   const qc = useQueryClient();
   const [includeFiles, setIncludeFiles] = useState(true);
   const [running, setRunning] = useState(false);

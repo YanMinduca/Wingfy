@@ -128,6 +128,7 @@ export type SiteContent = Record<ContentKey, string> & {
   schedule: { day: string; time: string; name: string }[];
   pixKeys: { label: string; key: string; recipient: string; qrCode?: string | undefined }[];
   methods: { title: string; details: string; url: string }[];
+  template?: string | undefined;
 };
 export const defaultContent: SiteContent = {
   ...(Object.fromEntries(

@@ -33,7 +33,8 @@ const kb = (bytes: number) =>
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export function TrashPage() {
-  const { isFullAccess, isLoading } = useAccess();
+  const { isFullAccess: full, roles, isLoading } = useAccess();
+  const isFullAccess = full || roles.includes("admin");
   const qc = useQueryClient();
   const [table, setTable] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");

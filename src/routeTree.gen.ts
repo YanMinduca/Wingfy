@@ -23,6 +23,7 @@ import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated
 import { Route as ConviteCodeRouteImport } from './routes/convite.$code'
 import { Route as EventosIndexRouteImport } from './routes/eventos.index'
 import { Route as EventosSlugRouteImport } from './routes/eventos.$slug'
+import { Route as ISlugRouteImport } from './routes/i.$slug'
 import { Route as AuthenticatedPainelIndexRouteImport } from './routes/_authenticated/painel.index'
 import { Route as AuthenticatedPainelAtividadesRouteImport } from './routes/_authenticated/painel.atividades'
 import { Route as AuthenticatedPainelBackupRouteImport } from './routes/_authenticated/painel.backup'
@@ -112,6 +113,11 @@ const EventosIndexRoute = EventosIndexRouteImport.update({
 const EventosSlugRoute = EventosSlugRouteImport.update({
   id: '/eventos/$slug',
   path: '/eventos/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ISlugRoute = ISlugRouteImport.update({
+  id: '/i/$slug',
+  path: '/i/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPainelIndexRoute =
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AuthenticatedPainelRouteWithChildren
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
+  '/i/$slug': typeof ISlugRoute
   '/eventos/': typeof EventosIndexRoute
   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/painel/backup': typeof AuthenticatedPainelBackupRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
+  '/i/$slug': typeof ISlugRoute
   '/eventos': typeof EventosIndexRoute
   '/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/painel/backup': typeof AuthenticatedPainelBackupRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/_authenticated/painel': typeof AuthenticatedPainelRouteWithChildren
   '/convite/$code': typeof ConviteCodeRoute
   '/eventos/$slug': typeof EventosSlugRoute
+  '/i/$slug': typeof ISlugRoute
   '/eventos/': typeof EventosIndexRoute
   '/_authenticated/painel/atividades': typeof AuthenticatedPainelAtividadesRoute
   '/_authenticated/painel/backup': typeof AuthenticatedPainelBackupRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/convite/$code'
     | '/eventos/$slug'
+    | '/i/$slug'
     | '/eventos/'
     | '/painel/atividades'
     | '/painel/backup'
@@ -398,6 +408,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/convite/$code'
     | '/eventos/$slug'
+    | '/i/$slug'
     | '/eventos'
     | '/painel/atividades'
     | '/painel/backup'
@@ -435,6 +446,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel'
     | '/convite/$code'
     | '/eventos/$slug'
+    | '/i/$slug'
     | '/eventos/'
     | '/_authenticated/painel/atividades'
     | '/_authenticated/painel/backup'
@@ -472,6 +484,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ConviteCodeRoute: typeof ConviteCodeRoute
   EventosSlugRoute: typeof EventosSlugRoute
+  ISlugRoute: typeof ISlugRoute
   EventosIndexRoute: typeof EventosIndexRoute
 }
 
@@ -573,6 +586,13 @@ declare module '@tanstack/react-router' {
       path: '/eventos/$slug'
       fullPath: '/eventos/$slug'
       preLoaderRoute: typeof EventosSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/i/$slug': {
+      id: '/i/$slug'
+      path: '/i/$slug'
+      fullPath: '/i/$slug'
+      preLoaderRoute: typeof ISlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/painel/': {
@@ -801,6 +821,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ConviteCodeRoute: ConviteCodeRoute,
   EventosSlugRoute: EventosSlugRoute,
+  ISlugRoute: ISlugRoute,
   EventosIndexRoute: EventosIndexRoute,
 }
 export const routeTree = rootRouteImport

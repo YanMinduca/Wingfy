@@ -1,3 +1,4 @@
+import { BlockGate } from "@/components/site/ChurchExtras";
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,8 +103,8 @@ function PanelLayout() {
     { to: "/painel/notificacoes", label: "Avisos (notificações)", icon: Bell, show: can("send_push") },
     { to: "/painel/site", label: "Editar site", icon: Settings, show: can("edit_site") },
     { to: "/painel/atividades", label: "Registro de atividades", icon: ScrollText, show: isCeo },
-    { to: "/painel/lixeira", label: "Lixeira", icon: Trash2, show: isFullAccess },
-    { to: "/painel/backup", label: "Backup", icon: DatabaseBackup, show: isFullAccess },
+    { to: "/painel/lixeira", label: "Lixeira", icon: Trash2, show: isFullAccess || roles.includes("admin") },
+    { to: "/painel/backup", label: "Backup", icon: DatabaseBackup, show: isFullAccess || roles.includes("admin") },
   ] as const;
 
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -204,7 +205,7 @@ function PanelLayout() {
           <DemoLocked planId={demoPlan} />
         ) : (
           <div key={page} className="pagina">
-            <Outlet />
+            <BlockGate><Outlet /></BlockGate>
           </div>
         )}
         <button

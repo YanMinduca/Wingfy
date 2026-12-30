@@ -17,6 +17,7 @@ const storageImage = z
   .regex(/^https:\/\/[^/\s]+\/storage\/v1\/object\/public\/site-assets\/[A-Za-z0-9/_.-]+$/, "Imagem inválida. Envie novamente.");
 const schema = z.object({
   ...textFields,
+  template: z.enum(["classico", "claro", "escuro"]).optional(),
   instagramUrl: link,
   instagramVideo: link,
   facebookUrl: link,
@@ -62,9 +63,14 @@ export const saveSiteContent = createServerFn({ method: "POST" })
     if (!allowed) throw new Error("Acesso negado.");
     // Quem não é liderança não altera Pix nem métodos de contribuição: o banco mantém os valores atuais,
     // por isso devolvemos o que realmente ficou salvo (e não o que foi enviado).
-    const { data: saved, error } = await context.supabase
-      .from("site_content")
-      .upsert({ id: "main", content: data as Json, updated_at: new Date().toISOString() })
+    // Cada igreja grava a própria página. Tabela nova: ainda fora dos tipos gerados.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = context.supabase as any;
+    const { data: churchId, error: churchError } = await db.rpc("current_church_id");
+    if (churchError || !churchId) throw new Error("Igreja não encontrada.");
+    const { data: saved, error } = await db
+      .from("church_sites")
+      .upsert({ church_id: churchId, content: data as Json, updated_at: new Date().toISOString() })
       .select("content")
       .single();
     if (error) throw error;

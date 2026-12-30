@@ -1,3 +1,4 @@
+import { PublicPageBar } from "@/components/site/ChurchExtras";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -11,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { contentFields, markdownFields, type ContentKey, type SiteContent } from "@/lib/site-content";
 import { Markdown } from "@/components/site/Markdown";
-import { siteQuery, siteMeta } from "@/lib/site-query";
+import { siteMeta } from "@/lib/site-query";
+import { myChurchSite } from "@/lib/church-site";
 import { saveSiteContent } from "@/lib/site-editor.functions";
 import { siteAssetPaths } from "@/lib/images";
 import { removeSiteImages, uploadSiteImage } from "@/lib/site-images";
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/painel/site")({
 function SiteEditor() {
   const { can, isFullAccess, isLoading } = useAccess();
   const canEdit = can("edit_site");
-  const content = useQuery({ ...siteQuery, enabled: canEdit });
+  const content = useQuery({ queryKey: ["my-church-site"], queryFn: myChurchSite, enabled: canEdit });
   const qc = useQueryClient();
   const [draft, setDraft] = useState<SiteContent | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -59,6 +61,7 @@ function SiteEditor() {
   const groups = [...new Set(Object.values(contentFields).map((f) => f[0]))];
   return (
     <div className="max-w-5xl">
+      <PublicPageBar template={c.template ?? "classico"} onChange={(template) => setDraft({ ...c, template })} />
       <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b bg-background py-4">
         <h1 className="text-3xl">Editar site</h1>
         <Button onClick={() => save.mutate()} disabled={save.isPending || uploading}>
