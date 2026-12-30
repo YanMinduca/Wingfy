@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-const LINKS = [["/#planos", "Planos"], ["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]];
-const Links = () => <>{LINKS.map(([h, l]) => <a key={h} href={h} className="hover:underline">{l}</a>)}</>;
+const LINKS = [["/#planos", "Planos"], ["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"]];
+const LEGAL = [["/termos", "Termos"], ["/privacidade", "Privacidade"]];
+const Links = ({ items = LINKS }) => <>{items.map(([h, l]) => <a key={h} href={h} className="hover:underline">{l}</a>)}</>;
 
 export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -18,7 +19,7 @@ export function PublicPage({ title, children }: { title: string; children: React
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 text-lg leading-relaxed [&_details]:shadow-sm [&_section]:rounded-xl [&_section]:border [&_section]:bg-card [&_section]:p-5 [&_section]:shadow-sm [&>p]:rounded-xl [&>p]:border [&>p]:bg-card [&>p]:p-5">{children}</main>
-      <footer className="flex flex-wrap justify-center gap-5 border-t p-6 text-sm text-muted-foreground"><Links /></footer>
+      <footer className="flex flex-wrap justify-center gap-5 border-t p-6 text-sm text-muted-foreground"><Links items={[...LINKS, ...LEGAL]} /></footer>
     </div>
   );
 }

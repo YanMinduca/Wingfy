@@ -286,7 +286,7 @@ export function CeoPanel() {
   const section = TITLES[hash] ? hash : "geral";
   const ctx = useCeoState();
   return (
-    <div className="space-y-4">
+    <div key={section} className="pagina space-y-4">
       <div><h1 className="text-3xl">{TITLES[section]}</h1><p className="text-sm text-muted-foreground">Dados fictícios de demonstração.</p></div>
       {section === "geral" && <Overview {...ctx} />}
       {section === "igrejas" && <Churches {...ctx} />}

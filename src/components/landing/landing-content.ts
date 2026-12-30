@@ -262,7 +262,7 @@ export const LANDING_HTML = `
 <footer><div class="w">
   <div><a class="logo" href="/" data-to="/" aria-label="Selaiva"><img src="/selaiva-logo.png" alt="Selaiva"></a><p style="margin:10px 0 0;max-width:26ch">Administração de igrejas, sem complicação.</p></div>
   <div><b>Produto</b><a href="#abas">Recursos</a><a href="#planos">Planos</a><a href="/auth" data-to="/auth">Entrar</a></div>
-  <div><b>Legal</b><a href="/privacidade" data-to="/privacidade">Privacidade</a></div>
+  <div><b>Legal</b><a href="/termos" data-to="/termos">Termos</a><a href="/privacidade" data-to="/privacidade">Privacidade</a></div>
   <div style="align-self:end">© 2026 Selaiva</div>
 </div></footer>
 `;

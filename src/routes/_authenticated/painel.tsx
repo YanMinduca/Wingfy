@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -116,9 +116,16 @@ function PanelLayout() {
 
   const hash = useRouterState({ select: (s) => s.location.hash });
 
-  // No celular o menu mostra 3 itens e o resto fica em "Mais"
-  const [mais, setMais] = useState(false);
-  useEffect(() => setMais(false), [path, hash]);
+  // Troca a animação só quando a tela nova já carregou
+  const page = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
+
+  // No celular o menu rola para o lado: mantém o item aberto à vista
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = menu.current;
+    const item = nav?.querySelector<HTMLElement>('[data-ativo="true"]') ?? nav?.querySelector<HTMLElement>('a[data-status="active"]');
+    if (nav && item) nav.scrollTo?.({ left: item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2 });
+  }, [path, hash, ceoMode, shiftDepts.data]);
 
   async function signOut() {
     await qc.cancelQueries();
@@ -136,14 +143,14 @@ function PanelLayout() {
           <Link to="/painel" className="font-display text-lg font-extrabold text-foreground">
             <SelaivaLogo />
           </Link>
-          <nav className={`mt-6 grid grid-cols-4 gap-1 md:flex md:flex-col ${mais ? "" : "max-md:[&>a:nth-of-type(n+4)]:hidden"}`}>
-            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />Suporte e avisos</Link>}
+          <nav ref={menu} aria-label="Painel" className="relative mt-4 flex gap-1 max-md:-mx-5 max-md:overflow-x-auto max-md:scroll-smooth max-md:px-5 max-md:[scrollbar-width:none] max-md:[&>a]:shrink-0 max-md:[&>a]:whitespace-nowrap max-md:[&::-webkit-scrollbar]:hidden md:mt-6 md:flex-col">
+            {!ceoMode && !acting && <Link to="/painel/suporte" className="flex min-w-0 max-md:min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4 max-md:hidden" />Suporte e avisos</Link>}
             {ceoMode && (
               <>
                 {([["geral", "Dashboard"], ["igrejas", "Igrejas"], ["financeiro", "Financeiro"], ["assinaturas", "Assinaturas"], ["suporte", "Suporte"], ["usuarios", "Usuários"], ["site", "Site e agenda"]] as const).map(([h, l]) => (
-                  <Link key={h} to="/painel/ceo" hash={h} className={`min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
+                  <Link key={h} to="/painel/ceo" hash={h} data-ativo={path === "/painel/ceo" && (hash || "geral") === h} className={`flex items-center transition-colors min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm ${path === "/painel/ceo" && (hash || "geral") === h ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-muted-foreground"}`}>{l}</Link>
                 ))}
-                <Link to="/painel/backup" className="min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
+                <Link to="/painel/backup" className="flex items-center min-w-0 max-md:min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground">Backup</Link>
               </>
             )}
             {items
@@ -163,9 +170,6 @@ function PanelLayout() {
                   {!allowed(to) && <Lock className="ml-auto h-3 w-3 shrink-0 opacity-40" aria-label="Não incluído no plano" />}
                 </Link>
               ))}
-            <button type="button" data-toque="" aria-expanded={mais} onClick={() => setMais((m) => !m)} className="order-none rounded-lg px-2 text-sm text-muted-foreground md:hidden">
-              {mais ? "Menos" : "Mais"}
-            </button>
           </nav>
           <div className="mt-auto hidden space-y-3 pt-6 text-sm md:block">
             <div>
@@ -199,7 +203,9 @@ function PanelLayout() {
         ) : demoPlan && ((!acting && !allowed(path)) || path === "/painel/ceo") ? (
           <DemoLocked planId={demoPlan} />
         ) : (
-          <Outlet />
+          <div key={page} className="pagina">
+            <Outlet />
+          </div>
         )}
         <button
           onClick={signOut}

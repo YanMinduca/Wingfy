@@ -12,7 +12,7 @@ export function DemoPlanBar({ planId }: { planId: PlanId }) {
         <p className="text-muted-foreground">Pessoas (consumo ilustrativo): {used} de {limit}</p>
         <progress className="mt-2 h-2 w-full" value={used} max={limit} />
         {usageStatus(planId, "people", used) === "perto" && <p className="mt-1 text-destructive">Você está perto do limite.</p>}
-        <p className="mt-2 text-muted-foreground">Inclui: {plan.features.join(" · ")}</p>
+        <p className="mt-2 text-muted-foreground max-md:hidden">Inclui: {plan.features.join(" · ")}</p>
       </div>
       {!hasFeature(planId, "noAds") && (
         <div className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Espaço de anúncio (demonstração)</div>

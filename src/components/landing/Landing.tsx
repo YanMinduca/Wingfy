@@ -20,7 +20,7 @@ export function Landing() {
     const socials = ([["Instagram", site.instagram], ["TikTok", site.tiktok], ["WhatsApp", site.whatsapp && waLink(site.whatsapp, "Olá!")]] as const)
       .filter(([, url]) => url && /^https:\/\//.test(url))
       .map(([name, url]) => `<a href="${url.replace(/"/g, "%22")}" target="_blank" rel="noreferrer">${name}</a>`);
-    const links = [["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"], ["/termos", "Termos"], ["/privacidade", "Privacidade"]].map(([h, n]) => `<a href="${h}">${n}</a>`);
+    const links = [["/faq", "Perguntas"], ["/sobre", "Sobre nós"], ["/contato", "Fale conosco"]].map(([h, n]) => `<a href="${h}">${n}</a>`);
     root.innerHTML = HTML.replace("</nav>", `${links.join("")}</nav><details class="mm"><summary>Menu</summary><div><a href="#planos">Planos</a>${links.join("")}</div></details>`).replace("</footer>", `<div class="w" style="display:flex;flex-wrap:wrap;gap:18px;padding-block:14px">${[...links, ...socials].join("")}</div></footer>`);
     const stop = initLanding(root);
     const onClick = (e: MouseEvent) => {
