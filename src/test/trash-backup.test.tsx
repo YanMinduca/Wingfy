@@ -167,6 +167,7 @@ describe("página da lixeira", () => {
 
   it("quem não é CEO/Pastor Presidente não vê a lixeira", () => {
     h.access.isFullAccess = false;
+    Object.assign(h.access, { roles: [] });
     renderIt();
     expect(screen.getByText("Acesso restrito")).toBeTruthy();
     expect(h.rpc).not.toHaveBeenCalled();

@@ -174,7 +174,7 @@ describe("inscrição em evento: religião é dado sensível", () => {
   async function fillRegistration() {
     const institution = await screen.findByPlaceholderText(/Ex\.: igreja/);
     fireEvent.change(institution, { target: { value: "Escola Municipal" } });
-    const trigger = screen.getByRole("combobox");
+    const trigger = within(screen.getByText(/Qual religião você é/).parentElement!).getByRole("combobox");
     fireEvent.keyDown(trigger, { key: "Enter" });
     const option = await screen.findByRole("option", { name: RELIGIONS[0]!.label });
     fireEvent.keyDown(option, { key: "Enter" });
@@ -213,7 +213,7 @@ describe("inscrição em evento: religião é dado sensível", () => {
     h.profile = { ...visitorProfile, status: "ativo" };
     renderIt();
     await screen.findByRole("button", { name: "Inscrever-se" });
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText(/Qual religião você é/)).toBeNull();
     expect(screen.queryByText(/Autorizo o uso da minha religião/)).toBeNull();
   });
 });
@@ -230,7 +230,7 @@ describe("inscrição em evento: religião desligada pelo evento", () => {
     try {
       renderIt();
       const institution = await screen.findByPlaceholderText(/Ex\.: igreja/);
-      expect(screen.queryByRole("combobox")).toBeNull();
+      expect(screen.queryByText(/Qual religião você é/)).toBeNull();
       expect(screen.queryByText(/Autorizo o uso da minha religião/)).toBeNull();
       fireEvent.change(institution, { target: { value: "Escola Municipal" } });
       const submit = screen.getByRole("button", { name: "Inscrever-se" }) as HTMLButtonElement;
