@@ -968,6 +968,8 @@ export type Database = {
           email?: string | null
           full_name?: string
           id?: string
+          id_doc_type?: string | null
+          id_doc_number?: string | null
           joined_on?: string | null
           marital_status?: string | null
           ministry?: string | null
