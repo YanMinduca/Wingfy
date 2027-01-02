@@ -18,7 +18,7 @@ describe("post do Instagram", () => {
       "Cabc123XYZ",
     );
     expect(instagramEmbedUrl(parseInstagramUrl("https://instagram.com/p/Cabc123XYZ")!)).toBe(
-      "https://www.instagram.com/p/Cabc123XYZ/embed",
+      "https://www.instagram.com/p/Cabc123XYZ/embed/?hidecaption=true",
     );
   });
   it("recusa outros sites, http e javascript:", () => {
